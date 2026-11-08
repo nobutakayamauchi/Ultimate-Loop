@@ -144,6 +144,10 @@ The feed may reduce discovery latency, but a material superiority/replacement cl
 → [External Capability Feed contract](EXTERNAL_CAPABILITY_FEED.md)  
 → [DA / Counter-DA](EXTERNAL_CAPABILITY_FEED_DA_2026-08-19.md)
 
+### Dated application records
+
+- [Anthropic RSI — evidence and bounded comparison plan (2026-11-08)](ANTHROPIC_RSI_CHALLENGE_2026-11-08.md) — `CHALLENGE`; workload comparison `NOT_RUN`, superiority `UNKNOWN`. Applies the existing rules to Ultimate Loop itself and its individual steps.
+
 ---
 
 ## The Five Principles That Survived WITNESS
