@@ -16,7 +16,9 @@ Load extension documents only when their gate is actually applicable. Do not rea
 
 ## `/goal` contract
 
-When the user writes `/goal`, asks to “run Ultimate Loop”, or requests end-to-end execution under this method:
+To request an Ultimate Loop run, describe the desired result and how to verify it. A plain-language request is sufficient. The client controls execution modes and usage limits. This method does not select a runtime mode.
+
+When the user requests Ultimate Loop, asks for end-to-end execution under this method, or supplies a new task via `/goal <objective>`:
 
 - use the `ultimate-loop` project skill if available;
 - keep moving until the current bounded goal is completed, a Human Gate is required, or a real external-evidence/permission boundary prevents progress;
@@ -24,7 +26,7 @@ When the user writes `/goal`, asks to “run Ultimate Loop”, or requests end-t
 - preserve explicit `UNKNOWN`, `CONFLICT`, and blocked evidence instead of inventing success;
 - prefer the smallest surviving implementation over new scaffolding.
 
-`/goal` is a repository convention, not a claim that Codex has a provider-native slash command of that name.
+Examples, quoted commands, and requests to explain, inspect, edit, pause, resume, or clear an existing goal are not new work orders. Respect the client's goal controls and the original scope and approvals.
 
 ## Default execution topology
 
@@ -119,7 +121,7 @@ When editing the canonical method:
 
 ## Completion report
 
-At the end of a `/goal` run, report compactly:
+At the end of an Ultimate Loop run, report compactly:
 
 1. survivor / decision;
 2. changes actually made;

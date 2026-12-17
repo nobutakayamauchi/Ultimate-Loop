@@ -1,11 +1,14 @@
 ---
 name: ultimate-loop
-description: Run the repository's Ultimate Loop end-to-end for /goal requests: freeze the workload, refresh current reality, destroy unnecessary work, challenge the surviving design, implement the smallest survivor, verify reality, and preserve evidence/lineage without inventing success.
+description: >-
+  Run Ultimate Loop for explicit requests, end-to-end development tasks, or a new objective via /goal.
+  Check whether work is needed, implement the smallest justified change, verify
+  the result, and preserve evidence. Exclude quoted examples and goal management.
 ---
 
 # Ultimate Loop
 
-Use this skill when the user writes `/goal`, explicitly asks to run Ultimate Loop, or asks Codex to push a development goal as far as safely and evidentially possible.
+Use this skill when the user asks to run Ultimate Loop, gives a new task via `/goal <objective>`, or requests end-to-end development. A quoted example, a question about the command, or an operation on an existing goal does not start a new run.
 
 ## Operating rule
 
