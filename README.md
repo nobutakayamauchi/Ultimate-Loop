@@ -5,6 +5,12 @@
 **Development Sequence Loop**  
 *A self-evolving development method built around three destructions.*
 
+**[最上位原則 · First principle](METHOD.md#first-principle)**
+
+**守るべき対象の中から、守る人間自身を除外してはならない。**
+
+Protect the people who carry the work, including those who protect others.
+
 <img src="./DD0A0AEC-7A26-4CFF-98BD-11D8775B0416.png" alt="Ultimate Loop overview — lineage, WITNESS five principles, three destructions, and execution flow" width="100%">
 
 > **百万回死んでも残るものだけ、作るべきである。**  
@@ -27,7 +33,7 @@
 
 It is **not** a framework, model, runtime, product, provider, or permanent architecture.
 
-The protected subject is the **human-important outcome** — not the current implementation.
+The **human-important outcome** includes the people who sustain it. Their safety, health, rest and livelihood take priority when deciding which responsibilities to accept, share or end.
 
 ### Start here
 
@@ -147,7 +153,7 @@ The feed may reduce discovery latency, but a material superiority/replacement cl
 ### Dated application records
 
 - [Anthropic RSI — evidence and bounded comparison plan (2026-11-08)](ANTHROPIC_RSI_CHALLENGE_2026-11-08.md) — `CHALLENGE`; workload comparison `NOT_RUN`, superiority `UNKNOWN`. Applies the existing rules to Ultimate Loop itself and its individual steps.
-- [Worked case · 声優のSNS発信と沈黙（2026-12-19）](cases/public-speech.md) compares timing, audience reach and the cost of speaking or waiting, using a dated record and hypothetical inputs.
+- [Worked case · 声優のSNS発信と沈黙（2026-12-19）](cases/public-speech.md) compares speaking, waiting and protecting pay dates. [支援の限界と退きどき](cases/public-speech.md#支援の限界と退きどき) shows when to scale back, hand over or stop.
 
 ---
 
