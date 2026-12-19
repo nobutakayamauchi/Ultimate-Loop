@@ -12,6 +12,19 @@ It is not one framework, runtime, product, provider, or model.
 
 `PROVISIONAL_OPERATIONAL` means the sequence is complete enough to run end-to-end under current evidence. It does not mean the method is permanently finished.
 
+## First principle
+
+> **守るべき対象の中から、守る人間自身を除外してはならない。**
+>
+> **Protect the people who carry the work, including those who protect others.**
+
+The human-important outcome includes the safety, health, rest and livelihood of each person who delivers or sustains it. These limits take priority over speed, reach and profit. A person can step away even when the work still matters.
+
+- **Freeze the workload.** Identify who relies on the work and who carries it. Before accepting or renewing work, agree on each person's available time after essential needs and recovery. Count existing work, concurrent requests and transitions once per person and time window. Recheck and reserve shared time and funds together before committing. Record the limits and when to revisit them. Keep personal details private.
+- **Raison d’être and METEOR.** Try a smaller commitment, a referral or shared coverage first. Before ranking, exclude any plan that breaches anyone's limits in a required scenario, including a fallback or a substitute's workload. If none survive, record the unmet outcome and seek a safe alternative. Extra money cannot offset lost rest. If capacity is material and `UNKNOWN`, pause expansion and verify what can safely continue.
+- **WATCH and DARWIN.** Reassess when needs, workload, consent or resources change. Count back from the earliest limit to allow time for transition, verification and delays. Begin scaling back or handing over by then. If the work is already unsafe, stop the unsafe part immediately and seek help.
+- **Exit and return.** A handover succeeds when an authorized successor agrees to the scope, demonstrates independent operation and those relying on the work can use the new route. If coverage fails, record the gap, notify those affected and arrange a safe pause or closure. Track each outstanding obligation separately with an authorized owner, due date and evidence of fulfillment. Escalate gaps and record the next check. Keep the obligation open until verified. Nobody must stay indefinitely for lack of a successor. Resume only with renewed agreement and evidence that the limits can be met. Where independence is the goal, verify it separately from the end of support.
+
 ## Canonical motto
 
 > **百万回死んでも残るものだけ、作るべきである。**
@@ -187,6 +200,8 @@ This is a reinforcement of Raison d'être, not a new loop or mandatory candidate
 
 Materialize the strongest existing/external composition and the smallest justified custom challenger. Attack them with the same frozen workload, evidence requirements, authority boundaries, destructive cases, recovery obligations, and whole-life criteria.
 
+Apply the [first principle](#first-principle) before ranking candidates. Test what happens if the person doing the work needs to stop.
+
 Comparison may include:
 
 - quality and capability;
@@ -327,6 +342,8 @@ A clean deployment satisfying all required probes may become `DEPLOYMENT_VALIDAT
 
 Every promoted implementation lives in a **Movable Frame**.
 
+A change in a person's capacity can reopen the decision even if the implementation still meets every performance target.
+
 A credible challenger may be triggered by:
 
 - model capability;
@@ -391,7 +408,7 @@ Emergency restoration may temporarily proceed without a full discovery sweep whe
 
 Ultimate Loop is bounded by **PHOENIX LINEAGE**.
 
-The protected subject is not code, a provider, or the creator. It is the human-important outcome and enough material evidence, state, meaning, decisions, failure history, authority boundaries, and recovery path to reconstruct that outcome using the best currently available means.
+The [first principle](#first-principle) protects the creator as a person. Continuity must allow the creator to leave the role. Preserve the evidence, state, meaning, decisions, failure history, authority boundaries and recovery path needed to reconstruct the human-important outcome using the best currently available means.
 
 `IMPLEMENTATION MAY DIE`
 
