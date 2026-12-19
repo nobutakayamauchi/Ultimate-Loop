@@ -147,6 +147,7 @@ The feed may reduce discovery latency, but a material superiority/replacement cl
 ### Dated application records
 
 - [Anthropic RSI — evidence and bounded comparison plan (2026-11-08)](ANTHROPIC_RSI_CHALLENGE_2026-11-08.md) — `CHALLENGE`; workload comparison `NOT_RUN`, superiority `UNKNOWN`. Applies the existing rules to Ultimate Loop itself and its individual steps.
+- [Worked case · 声優のSNS発信と沈黙（2026-12-19）](cases/public-speech.md) compares timing, audience reach and the cost of speaking or waiting, using a dated record and hypothetical inputs.
 
 ---
 
