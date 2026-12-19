@@ -34,6 +34,7 @@ The protected subject is the **human-important outcome** — not the current imp
 | Document | Purpose |
 |---|---|
 | [**METHOD.md**](METHOD.md) | Canonical end-to-end method |
+| [Decision case · 帳票移行](cases/report-migration.md) | Worked example in Japanese showing when to wait and which options expire |
 | [**THREE_DESTRUCTIONS.md**](THREE_DESTRUCTIONS.md) | Raison d'être Destroy / METEOR / DARWIN |
 | [**EXPOSURE_GATE.md**](EXPOSURE_GATE.md) | Cross-cutting Human Gate for PUBLIC / SPLIT / PRIVATE publication boundaries |
 | [**EXTERNAL_CAPABILITY_FEED.md**](EXTERNAL_CAPABILITY_FEED.md) | Replaceable current-reality / challenger-supply layer for Gate 0 + WATCH/DARWIN |
