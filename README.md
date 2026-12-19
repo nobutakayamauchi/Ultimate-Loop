@@ -91,6 +91,8 @@ SURVIVE
 
 → [Read the full Three Destructions](THREE_DESTRUCTIONS.md)
 
+[Worked case · 人工金と立場の変更](cases/artificial-gold.md) compares when a holder, a supplier with a fixed-price contract, and a buyer should act on the same evidence.
+
 ---
 
 ## Exposure Gate
