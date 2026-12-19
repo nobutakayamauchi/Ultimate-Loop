@@ -107,6 +107,8 @@ Separate:
 
 If current external superiority is claimed, refresh current official/external evidence first. A stale capability feed cannot prove current absence of challengers.
 
+For every candidate trial, follow [METHOD.md — all trials](METHOD.md#all-trials). Record the conditions and criterion before execution, then the outcome, specific reason and evidence, even for a failed or rejected attempt. Link retries with fresh IDs. Reconcile the roster at handoff and flag missing outcomes. Use a private ledger for protected evidence.
+
 ## Change discipline
 
 Before adding a permanent file, agent, watcher, service, control plane, or abstraction, ask whether an existing simpler holder, ordinary tool, composition, bounded manual step, or small glue satisfies the same frozen requirements.
