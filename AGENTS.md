@@ -95,6 +95,14 @@ When an external canonical knowledge store is declared for a workload (for examp
 
 Secrets, private customer data, credentials, and protected commercial internals must never be added to this public repository.
 
+## When a comparison changes mid-run
+
+A progress question leaves the workload unchanged. If the user changes an input, constraint or acceptance criterion, record the change and identify which checks it affects. Keep each earlier result under its original conditions.
+
+Suppose the incumbent A has finished and challenger B is still running when the user adds a 390 px layout check. Keep A1 and B1 in the original roster. Freeze the revised conditions and [register](METHOD.md#all-trials) A2 and B2 with A1 and B1 as their respective parents. Test both versions with the same fixture, action and pass criterion within the remaining authorization and budget. Reuse earlier evidence by reference only where the version and relevant conditions still match, and explain why.
+
+If only B2 can run, record why A2 could not run and what would unblock it. Even if B2 passes, the comparison on the added requirement stays `UNKNOWN`. A [complete trial roster](cases/trials.md) can still lack the observations needed to rank the candidates.
+
 ## Evidence discipline
 
 For material claims, bind conclusions to observable evidence: repository state, diffs, tests, CI, official docs, runtime probes, deployment identity, or explicit human decisions.
