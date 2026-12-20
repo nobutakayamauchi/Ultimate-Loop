@@ -200,6 +200,8 @@ This is a reinforcement of Raison d'être, not a new loop or mandatory candidate
 
 Materialize the strongest existing/external composition and the smallest justified custom challenger. Attack them with the same frozen workload, evidence requirements, authority boundaries, destructive cases, recovery obligations, and whole-life criteria.
 
+Register all trials under the [memory rule](#all-trials) before running comparisons. Reconcile the full list before reporting a winner.
+
 Apply the [first principle](#first-principle) before ranking candidates. Test what happens if the person doing the work needs to stop.
 
 Comparison may include:
@@ -423,6 +425,16 @@ but the lineage needed to determine what mattered, what failed, what must be pre
 ---
 
 ## Memory rule
+
+### All trials
+
+In Raison d’être, METEOR and DARWIN, keep an append-only history of **every candidate trial**, including failures, rejected options, abandoned runs and repeat attempts. Freeze the expected roster and comparison criteria before testing. Register each attempt before work begins. A new condition, correction or retry gets its own ID linked to its predecessor. Keep the original even if the retry succeeds.
+
+Record the candidate, input and rule versions, conditions, criterion, outcome, evidence and specific reason. Separate a failed evaluation from a measured rejection. Preserve missing or conflicting evidence, unrun cases and the trigger for a new attempt. Reconcile the expected IDs, outcomes and unresolved attempts before ranking or handing over. Report the scope of any gaps, including when no candidate survives. A passing screen grants no authority to promote.
+
+Use an existing durable record where possible. The [trial example and optional recorder](cases/trials.md) show how to capture a workload. [TRACE](TRACE_OBSERVATION_LAYER.md#trial-history) may observe it. Keep protected evidence within its authorized boundary.
+
+### Inheritance
 
 Every survivor inherits useful memory of the dead:
 

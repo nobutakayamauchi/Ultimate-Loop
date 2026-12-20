@@ -109,6 +109,12 @@ Each record SHOULD preserve, when available:
 
 Missing evidence remains `UNKNOWN`. Conflicting evidence remains `CONFLICT`.
 
+## Trial history
+
+For the [memory rule](METHOD.md#all-trials), link registration, start, result, and later corrections by a stable trial ID and optional parent ID. Preserve the workload and candidate IDs, versions, criterion, reason, and evidence reference. Capture failed attempts as well as successes. Distinct trials can share a failure class without losing their individual IDs. A missing end record leaves the attempt unresolved. Distinguish capture time from the time of the source event.
+
+The workload keeps this history even if TRACE is absent. A rejected hypothesis, a broken evaluator and an unrun test have different meanings. An imported decision needs a source and retrospective label. Keep private evidence private. No ledger event creates a human decision.
+
 ## Source evidence vs derived interpretation
 
 TRACE must preserve the distinction:
