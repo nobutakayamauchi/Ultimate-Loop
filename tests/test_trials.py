@@ -63,6 +63,31 @@ class TrialTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 other.check(invalid)
 
+    def test_handoff_preserves_interrupted_trial_and_linked_retry(self):
+        manifest = ["A1", "B1"]
+        for trial in manifest:
+            self.log.plan(trial, trial[0], "fixture v1", "x > 0", origin="SYNTHETIC")
+        self.log.run("A1", lambda: ("RETAINED", "x = 1", "fixture/A1"))
+        self.log.start("B1")
+        self.log.close()
+
+        successor = Ledger(self.path)
+        self.addCleanup(successor.close)
+        self.assertEqual(successor.check(manifest)["unfinished"], ["B1"])
+        self.assertEqual(successor.rows()[1]["status"], "UNRESOLVED")
+        successor.finish("B1", "UNKNOWN", "runner stopped before output", "log/B1")
+        manifest.append("B2")
+        self.assertEqual(successor.check(manifest)["missing"], ["B2"])
+        successor.plan("B2", "B", "fixture v1", "x > 0", origin="SYNTHETIC", parent="B1")
+        successor.run("B2", lambda: ("RETAINED", "x = 2", "fixture/B2"))
+        self.assertFalse(any(successor.check(manifest).values()))
+        self.assertEqual([(r["id"], r["status"], r["parent"], r["evidence"])
+                          for r in successor.rows()], [
+            ("A1", "RETAINED", None, "fixture/A1"),
+            ("B1", "UNKNOWN", None, "log/B1"),
+            ("B2", "RETAINED", "B1", "fixture/B2"),
+        ])
+
     def test_reason_evidence_and_state(self):
         self.plan()
         self.log.start("a")
