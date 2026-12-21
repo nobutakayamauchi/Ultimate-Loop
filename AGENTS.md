@@ -103,6 +103,12 @@ Suppose the incumbent A has finished and challenger B is still running when the 
 
 If only B2 can run, record why A2 could not run and what would unblock it. Even if B2 passes, the comparison on the added requirement stays `UNKNOWN`. A [complete trial roster](cases/trials.md) can still lack the observations needed to rank the candidates.
 
+### When the AI changes during a trial
+
+Suppose the assistant running a layout check becomes unavailable. An authorized successor can use the recorded commit, fixture, command and expected result to reproduce the check without the original chat. If only the operator changes, keep matching evidence and explain why it still applies. Preserve the [interrupted attempt](cases/trials.md#担当aiが交代した場合) and give any retry a new linked ID.
+
+If the AI **scores** layout quality, changing that judge can change the result even on the same commit. Recheck both candidates with the same judge and criteria or leave the comparison `UNKNOWN`. If the AI itself is the candidate, register its replacement separately. Preserve required reviewer independence, permissions and remaining budget. [Temporary recovery](METHOD.md#emergency--recovery-rule) grants no permanent role.
+
 ## Evidence discipline
 
 For material claims, bind conclusions to observable evidence: repository state, diffs, tests, CI, official docs, runtime probes, deployment identity, or explicit human decisions.
