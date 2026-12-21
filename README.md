@@ -41,6 +41,7 @@ The **human-important outcome** includes the people who sustain it. Their safety
 |---|---|
 | [**METHOD.md**](METHOD.md) | Canonical end-to-end method |
 | [Trial history · 全試行と棄却理由](cases/trials.md) | Reconcile failed, rejected, interrupted and repeated attempts using a synthetic ETF example |
+| [Evidence case · HIKARIの専門レビュー](cases/hikari-evidence.md) | Compare requested checks with actual runs and findings on one revision using synthetic evidence |
 | [Decision case · 帳票移行](cases/report-migration.md) | Worked example in Japanese showing when to wait and which options expire |
 | [**THREE_DESTRUCTIONS.md**](THREE_DESTRUCTIONS.md) | Raison d'être Destroy / METEOR / DARWIN |
 | [**EXPOSURE_GATE.md**](EXPOSURE_GATE.md) | Cross-cutting Human Gate for PUBLIC / SPLIT / PRIVATE publication boundaries |
