@@ -100,8 +100,52 @@ class Ledger:
                 "unexpected": sorted(rows.keys() - set(ids)),
                 "unfinished": sorted(i for i, r in rows.items() if r["closed"] is None)}
 
+    def coverage(self, *, candidate, conditions, origin, criteria, links):
+        """Check one frozen scope. Each link names a criterion, task and trial.
+        A measured rejection is evidence of coverage, never a successful result.
+        """
+        required(candidate, conditions, origin)
+        if origin not in ORIGINS or not isinstance(criteria, list) or not criteria:
+            raise ValueError("expected an origin and a nonempty list of criteria")
+        required(*criteria)
+        expected = set(criteria)
+        if len(expected) != len(criteria) or not isinstance(links, list):
+            raise ValueError("expected unique criteria and a list of links")
+
+        rows = {r["id"]: r for r in self.rows()}
+        assigned, seen = set(), set()
+        missing, mismatch, unmeasured, observed = [], [], {}, {}
+        for link in links:
+            if not isinstance(link, list) or len(link) != 3:
+                raise ValueError("expected [criterion, task, trial]")
+            criterion, task, trial = link
+            required(criterion, task, trial)
+            if criterion not in expected or trial in seen:
+                raise ValueError("unexpected criterion or duplicate trial link")
+            assigned.add(criterion)
+            seen.add(trial)
+            row = rows.get(trial)
+            if row is None:
+                missing.append(trial)
+            elif (row["candidate"], row["conditions"], row["origin"], row["criterion"]) != (
+                    candidate, conditions, origin, criterion):
+                mismatch.append(trial)
+            elif row["status"] in ("RETAINED", "REJECTED"):
+                observed[trial] = row["status"]
+            else:
+                unmeasured[trial] = row["status"]
+        return dict(unassigned=sorted(expected - assigned), missing=missing,
+                    mismatch=mismatch, unmeasured=unmeasured, observed=observed)
+
     def close(self):
         self.db.close()
+
+
+def _unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate coverage field")
+    return fields
 
 
 def main():
@@ -120,7 +164,8 @@ def main():
     finish.add_argument("reason")
     finish.add_argument("evidence")
     sub.add_parser("export")
-    sub.add_parser("check").add_argument("manifest", type=Path)
+    for cmd in ("check", "coverage"):
+        sub.add_parser(cmd).add_argument("manifest", type=Path)
     args = vars(parser.parse_args())
     path, cmd = args.pop("db"), args.pop("cmd")
     if cmd != "plan" and not path.is_file():
@@ -130,10 +175,18 @@ def main():
         if cmd == "export":
             for row in ledger.rows():
                 print(json.dumps(row, ensure_ascii=False))
-        elif cmd == "check":
-            audit = ledger.check(args["manifest"].read_text(encoding="utf-8").splitlines())
+        elif cmd in ("check", "coverage"):
+            manifest = args["manifest"].read_text(encoding="utf-8")
+            if cmd == "check":
+                audit = ledger.check(manifest.splitlines())
+            else:
+                try:
+                    scope = json.loads(manifest, object_pairs_hook=_unique_fields)
+                    audit = ledger.coverage(**scope)
+                except (TypeError, ValueError) as exc:
+                    parser.error(str(exc))
             print(json.dumps(audit, ensure_ascii=False))
-            if any(audit.values()):
+            if any(value for key, value in audit.items() if key != "observed"):
                 raise SystemExit(1)
         else:
             getattr(ledger, cmd)(**args)
