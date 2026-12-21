@@ -1,0 +1,67 @@
+# 確認手順の改善と再開
+
+既に決まった確認項目が繰り返し抜けるときに、[全試行の台帳](trials.md)でレビュー用のチェックリストを比較する任意の例。1件の確認なら下の `check` だけでよい。判断の原本は元の保管先に残す。実際の案件の入力・候補・履歴は非公開の作業場所に置く。
+
+## 今の仕事の残りを確かめる
+
+[実行スクリプト](../scripts/skill_review.py)は Linux、Python 3.10 以降、Bubblewrap（`bwrap` と名前空間の利用許可）、隔離先でも動く `/usr/bin/python3` を使う。以下は架空の動画レビュー。担当者が対象版と証拠を照合して結果を入力する。動画解析や本人確認は含まない。
+
+```sh
+D=$(mktemp -d)
+cat > "$D/criteria.json" <<'JSON'
+{"scope":"video","criteria":[
+  {"id":"crop-v1","check":"crop","instruction":"指定画角で見切れを確認する。"},
+  {"id":"pose-v2","check":"motion","instruction":"等速で動きの飛びを確認する。"}
+]}
+JSON
+echo '{"job":"review-1","scope":"video","checks":{"crop":"PASS"}}' > "$D/report.json"
+python3 -B scripts/skill_review.py check "$D/criteria.json" "$D/report.json"
+```
+
+`motion` が未入力なので `UNKNOWN` で保留（終了値1）。返された仕事ID、残った項目、次の操作を元の作業報告の再開先に添える。すべて `PASS` なら `CLEAR`（終了値0）で人の確認に進む。現行の全基準を用いるので、自動改善中の候補で必要条件を減らせない。
+
+## 抜けを繰り返すなら
+
+1. 本人が確認した1範囲の有効な基準を上の形式で渡す。訂正・撤回・保留を先に照合する。ID、範囲、仕事ID、確認名は英字始まりの英数字・ハイフン・下線64字以内。指示はバッククォートを含まない平文1行120字以内。現行手順の該当項目を `base` に対応づけ、既存の制約や権限は別途維持する。
+2. 評価担当が現行と候補に共通の正解を用意する。調整用と最終用にそれぞれ通す例・止める例を入れる。各例の `id`、元入力の `input_sha256`、全項目の `checks`（`PASS / FAIL / UNKNOWN`）、期待する `expected`（`CLEAR / HOLD`）を固定する。同じ入力の再利用や両集合のID重複を拒否する。ハッシュの出所と意味の近い例の重複は人が確認する。
+3. 最終用は `scope` と `cases` のJSON。評価担当がそのファイルのSHA-256だけを伝える。調整用には下記の計画も入れる。上限は1〜20変更。出所は既存台帳の `SYNTHETIC / RETROSPECTIVE / LIVE` に合わせる。
+
+次は上の `D` を使う再現例。教材の最終例は既知。新しい事例での成績は別途測る。
+
+```sh
+python3 - "$D" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+d = Path(sys.argv[1])
+def case(name, motion, expected):
+    return dict(id=name, input_sha256=hashlib.sha256(name.encode()).hexdigest(),
+                checks=dict(crop="PASS", motion=motion), expected=expected)
+held = dict(scope="video", cases=[case("steady", "PASS", "CLEAR"), case("jump", "FAIL", "HOLD")])
+raw = json.dumps(held).encode()
+(d / "held.json").write_bytes(raw)
+plan = dict(job="review-1", scope="video", origin="SYNTHETIC", base=["crop"],
+            budget=1, holdout_sha256=hashlib.sha256(raw).hexdigest(),
+            cases=[case("smooth", "PASS", "CLEAR"), case("unseen", "UNKNOWN", "HOLD")])
+(d / "plan.json").write_text(json.dumps(plan))
+PY
+python3 -B scripts/skill_review.py tune "$D/run" "$D/criteria.json" "$D/plan.json"
+python3 -B scripts/skill_review.py verify "$D/run" "$D/held.json"
+python3 -B scripts/skill_review.py status "$D/run"
+python3 -B scripts/trials.py "$D/run/trials.db" export
+```
+
+- `tune` は新規ディレクトリに入力の写しと試行計画を保存する。調整で誤って通した事例に多い未達項目から、[提案役](../scripts/skill_propose.py)が1項目を加える。同数なら基準の順。各項目は最大1回。正答を失わず誤りが減った変更だけを残す。棄却した試行にも理由と参照元が残る。台帳の親IDは試行順、証拠の `from` は変更元。候補は作業先の `SKILL.md` だけ。自由形式の指示の書き換えや稼働中のスキルへの導入は行わない。
+- 訓練例の誤りや欠落項目が残れば最終試験は `NOT_RUN`、比較は `UNKNOWN`。たとえば2項目が同じ失敗だけを検出すると片方の効果を区別できない。個別の反例を準備して再計画する。終了値0の `AWAITING_HOLDOUT` は最終試験待ち。
+- `verify` は候補の内容を照合し、最終用を開く前に開始を記録する。同じ台帳では一度限り。[評価役](../scripts/skill_grade.py)が現行と候補を同じ例で比較する。誤りが減り、新たな誤判定も残存誤りもなければ `RETAINED`（本人への提案のみ）。同点か悪化なら `REJECTED`、改善しても誤りが残れば `UNKNOWN`。手順の採用や成果物の承認を自動化しない。
+
+## 反証と再検証
+
+**総得点が上がればよいか。** 以前に通せていた正当な例を1つでも落とす変更は棄却する。厳しすぎる条件を見つけたら本人の判断を確認し、条件を改版して両候補を再試行する。
+
+**別プロセスなら独立か。** 提案役と評価役は別々の読み取り専用環境で、各自のプログラムと実行環境だけをマウントする。提案役には選択可能な行、現在案、見落としの件数だけを渡す。評価役は渡された写しを採点し、候補を変更できない。親が入力・実装・候補の版を照合して記録する。隔離が動かなければ無隔離で代行しない。[試験](../tests/test_skill_review.py)で書込拒否と回帰を確認する。隔離試験がスキップされた環境では独立性未確認。
+
+親プロセス・ホスト・評価基準の管理者は信頼する前提。管理者による改変、別台帳での使い回し、採点者の先入観、外部通信まで防ぐ機能はない。実務では試験の保管権限を分離し、評価例の消費を元の仕事IDで照合する。
+
+## 中断後
+
+`status` で仕事ID・試行ID・次の操作を確認する。試行間で停止したら `python3 -B scripts/skill_review.py resume "$D/run"` で未着手分を進める。開始済みで結果不明の `UNRESOLVED` や `FAILED` は再実行しない。版が一致しないときは終了値2。元の報告に理由と旧試行への参照を残し、同じ仕事IDの新しい試行計画で両候補を比較する。最終用を開いた可能性があれば新しい例を用意する。
