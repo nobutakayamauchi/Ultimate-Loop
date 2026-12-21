@@ -123,6 +123,8 @@ If current external superiority is claimed, refresh current official/external ev
 
 For every candidate trial, follow [METHOD.md — all trials](METHOD.md#all-trials). Record the conditions and criterion before execution, then the outcome, specific reason and evidence, even for a failed or rejected attempt. Link retries with fresh IDs. Reconcile the roster at handoff and flag missing outcomes. Use a private ledger for protected evidence.
 
+When a decision calls for implementation, trace each frozen acceptance criterion to an existing task and its planned check. Verify the reverse link to the decision before adding work. At handoff, [check coverage](cases/trials.md#決定から受入条件と作業を照合する) against the specification independently of the trial roster. Reuse existing references. A recorded rejection counts as an observation and still fails the criterion.
+
 ## Change discipline
 
 Before adding a permanent file, agent, watcher, service, control plane, or abstraction, ask whether an existing simpler holder, ordinary tool, composition, bounded manual step, or small glue satisfies the same frozen requirements.
