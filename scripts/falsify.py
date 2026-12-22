@@ -1,5 +1,6 @@
 """Optional replay checks for dated strategies. The caller owns the simulator and data."""
 from dataclasses import asdict, dataclass
+from datetime import date
 import json
 import math
 from numbers import Real
@@ -23,6 +24,12 @@ class Replay:
     decisions: tuple[dict[str, float], ...]  # one row per session, {} on idle days
     score: float                             # higher is better, same units as floor
     contributions: dict[str, float]          # additive P&L by market, before common costs
+
+
+def _day(value):
+    if not isinstance(value, str) or date.fromisoformat(value).isoformat() != value:
+        raise ValueError("expected YYYY-MM-DD session")
+    return value
 
 
 def _number(value):
