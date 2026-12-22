@@ -17,7 +17,11 @@ def required(*values):
 class Ledger:
     """Write through this API. Preserve the database and its evidence separately."""
 
-    def __init__(self, path):
+    def __init__(self, path, *, read_only=False):
+        if read_only:
+            self.db = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
+            self.db.row_factory = sqlite3.Row
+            return
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys = ON")
@@ -104,6 +108,11 @@ class Ledger:
         """Check one frozen scope. Each link names a criterion, task and trial.
         A measured rejection is evidence of coverage, never a successful result.
         """
+        return self._coverage(self.rows(), candidate=candidate, conditions=conditions,
+                              origin=origin, criteria=criteria, links=links)
+
+    @staticmethod
+    def _coverage(snapshot, *, candidate, conditions, origin, criteria, links):
         required(candidate, conditions, origin)
         if origin not in ORIGINS or not isinstance(criteria, list) or not criteria:
             raise ValueError("expected an origin and a nonempty list of criteria")
@@ -112,7 +121,7 @@ class Ledger:
         if len(expected) != len(criteria) or not isinstance(links, list):
             raise ValueError("expected unique criteria and a list of links")
 
-        rows = {r["id"]: r for r in self.rows()}
+        rows = {r["id"]: r for r in snapshot}
         assigned, seen = set(), set()
         missing, mismatch, unmeasured, observed = [], [], {}, {}
         for link in links:
@@ -136,6 +145,44 @@ class Ledger:
                 unmeasured[trial] = row["status"]
         return dict(unassigned=sorted(expected - assigned), missing=missing,
                     mismatch=mismatch, unmeasured=unmeasured, observed=observed)
+
+    def handoff(self, scope, report):
+        """Reconcile a returned summary against all trials in one frozen scope.
+
+        A link and a report can both omit the same adverse result. Derive the
+        comparison set from the ledger, reading one snapshot for both checks.
+        """
+        snapshot = self.rows()
+        audit = self._coverage(snapshot, **scope)
+        keys = ("candidate", "conditions", "origin")
+        if (not isinstance(report, dict) or set(report) != {*keys, "results"}
+                or any(report[k] != scope[k] for k in keys)):
+            raise ValueError("report scope mismatch")
+        results = report["results"]
+        if not isinstance(results, dict):
+            raise ValueError("expected results indexed by trial ID")
+        for trial, claim in results.items():
+            required(trial)
+            if not isinstance(claim, list) or len(claim) != 2:
+                raise ValueError("expected [status, evidence reference]")
+            status, ref = claim
+            if status in ("PLANNED", "UNRESOLVED"):
+                if ref is not None:
+                    raise ValueError("unfinished trials cannot claim result evidence")
+            elif status in STATES:
+                required(ref)
+            else:
+                raise ValueError("unknown report status")
+
+        actual = {r["id"]: [r["status"], r["evidence"]] for r in snapshot
+                  if all(r[k] == scope[k] for k in keys)}
+        linked = {trial for _, _, trial in scope["links"]}
+        audit.update(unlinked=sorted(actual.keys() - linked),
+                     omitted=sorted(actual.keys() - results.keys()),
+                     unexpected=sorted(results.keys() - actual.keys()),
+                     changed=sorted(t for t in actual.keys() & results.keys()
+                                    if actual[t] != results[t]))
+        return audit
 
     def close(self):
         self.db.close()
@@ -166,24 +213,31 @@ def main():
     sub.add_parser("export")
     for cmd in ("check", "coverage"):
         sub.add_parser(cmd).add_argument("manifest", type=Path)
+    handoff = sub.add_parser("handoff", help="check links and returned trial summaries")
+    handoff.add_argument("manifest", type=Path)
+    handoff.add_argument("report", type=Path)
     args = vars(parser.parse_args())
     path, cmd = args.pop("db"), args.pop("cmd")
     if cmd != "plan" and not path.is_file():
         parser.error("ledger not found")
-    ledger = Ledger(path)
+    ledger = Ledger(path, read_only=cmd == "handoff")
     try:
         if cmd == "export":
             for row in ledger.rows():
                 print(json.dumps(row, ensure_ascii=False))
-        elif cmd in ("check", "coverage"):
+        elif cmd in ("check", "coverage", "handoff"):
             manifest = args["manifest"].read_text(encoding="utf-8")
             if cmd == "check":
                 audit = ledger.check(manifest.splitlines())
             else:
                 try:
                     scope = json.loads(manifest, object_pairs_hook=_unique_fields)
-                    audit = ledger.coverage(**scope)
-                except (TypeError, ValueError) as exc:
+                    if cmd == "handoff":
+                        report = json.loads(args["report"].read_bytes(), object_pairs_hook=_unique_fields)
+                        audit = ledger.handoff(scope, report)
+                    else:
+                        audit = ledger.coverage(**scope)
+                except (OSError, TypeError, ValueError) as exc:
                     parser.error(str(exc))
             print(json.dumps(audit, ensure_ascii=False))
             if any(value for key, value in audit.items() if key != "observed"):
