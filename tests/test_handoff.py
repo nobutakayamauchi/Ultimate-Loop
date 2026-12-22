@@ -94,6 +94,55 @@ class HandoffTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 self.check(results=invalid)
 
+    def test_inspection_does_not_initialize_empty_recovery_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db, spec = Path(tmp) / "empty.db", Path(tmp) / "scope.json"
+            spec.write_text(json.dumps(self.scope))
+            for args in (["export"], ["check", spec], ["coverage", spec], ["handoff", spec, spec]):
+                with self.subTest(command=args[0]):
+                    db.write_bytes(b"")
+                    result = subprocess.run([sys.executable, "-B", "scripts/trials.py", db, *args],
+                                            capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(db.read_bytes(), b"")
+
+    def test_hikari_seed_restore_checks_more_than_status_and_reference(self):
+        """Synthetic HIKARI exercise. No measurements or viewer judgments."""
+        self.add("wash2", "RETAINED", parent="wash")
+        self.add("watch", "UNKNOWN")
+        report = dict(self.key, results=self.results)
+        with tempfile.TemporaryDirectory() as tmp:
+            source, stale, restored = (Path(tmp) / name for name in ("source", "stale", "restored"))
+
+            def export(path):
+                return subprocess.check_output([sys.executable, "-B", "scripts/trials.py",
+                                                path, "export"])
+
+            copy = Ledger(source)
+            self.log.db.backup(copy.db)
+            copy.close()
+            expected = export(source)
+            saved = source.read_bytes()
+            source.unlink()
+            old = Ledger(stale)
+            for name, (status, ref) in self.results.items():
+                old.plan(name, criterion="motion", **self.key, parent="wash" if name == "wash2" else None)
+                old.start(name)
+                old.finish(name, status, "old reason" if name == "wash" else "sample", ref)
+            self.assertEqual(old.handoff(self.scope, report), self.check())
+            old.close()
+            wrong = export(stale)
+            self.assertNotEqual(wrong, expected)
+            self.assertIn(b"old reason", wrong)
+
+            restored.write_bytes(saved)
+            actual = export(restored)
+            self.assertEqual(actual, expected)
+            rows = {r["id"]: r for r in map(json.loads, actual.splitlines())}
+            self.assertEqual(rows["wash"]["status"], "REJECTED")
+            self.assertEqual(rows["wash2"]["parent"], "wash")
+            self.assertEqual(rows["watch"]["status"], "UNKNOWN")
+
     def test_cli_and_duplicate_key(self):
         with tempfile.TemporaryDirectory() as tmp:
             db, scope, report = (Path(tmp) / p for p in ("db", "scope", "report"))

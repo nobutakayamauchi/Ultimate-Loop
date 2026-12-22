@@ -114,6 +114,22 @@ python3 scripts/trials.py "$D/run.db" coverage "$D/scope.json"
 python3 -B -m unittest discover -s tests -p test_handoff.py -v
 ```
 
+### LLM Seed Kit から試行台帳を復元する
+
+1. **保存時**　書き手を止め、SQLite の `Connection.backup` で新しいファイルに複製して閉じる。使用中の DB 本体だけをコピーすると、未反映の更新が抜ける場合がある。複製から下の `export` で全行を書き出し、版・予定 ID 一覧と一緒に照合用としてキットとは別に保管する。実データはすべて非公開で扱う。
+2. **復元時**　新しい場所に復元し、保存時と同じスクリプトと出力形式で次の照合を行う。`trusted` は別保管の控え、`restored` は復元先。保存時の出力を復元先から作り直さない。
+
+```sh
+D=$(mktemp -d) &&
+python3 -B -X utf8 scripts/trials.py restored/run.db export > "$D/actual.jsonl" &&
+cmp trusted/expected.jsonl "$D/actual.jsonl" &&
+python3 -B scripts/trials.py restored/run.db check trusted/ids
+```
+
+`export`、`check`、`coverage`、`handoff` は読み取り専用。控えの欠落は未確認、全行の不一致は要調査とし、再開を保留する。履歴が一致しても未決着があれば `check` は終了値1。証拠の実体と作業権限は別途確認する。
+
+**HIKARI の架空例**　[回帰試験](../tests/test_handoff.py)で、水彩の棄却理由が違う旧版を渡しても、試行 ID・状態・証拠の参照が同じなら `handoff` の結果は変わらない。全行比較では違いが出る。保存した SQLite の複製に戻すと全行が一致し、再試行の親、水彩の棄却、視聴の未確認が残る。
+
 ## 再現例
 
 [Python標準ライブラリの記録例](../scripts/trials.py) を使う場合は、案件ごとに新しい保存先を用意する。以下はリポジトリのルートから実行する。利用中の台帳に同じIDを追加するとエラーになる。

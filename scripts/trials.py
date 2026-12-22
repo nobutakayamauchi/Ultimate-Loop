@@ -220,7 +220,8 @@ def main():
     path, cmd = args.pop("db"), args.pop("cmd")
     if cmd != "plan" and not path.is_file():
         parser.error("ledger not found")
-    ledger = Ledger(path, read_only=cmd == "handoff")
+    inspect = cmd in ("export", "check", "coverage", "handoff")
+    ledger = Ledger(path, read_only=inspect)
     try:
         if cmd == "export":
             for row in ledger.rows():
@@ -244,6 +245,10 @@ def main():
                 raise SystemExit(1)
         else:
             getattr(ledger, cmd)(**args)
+    except sqlite3.DatabaseError:
+        if not inspect:
+            raise
+        parser.error("cannot read trial ledger")
     finally:
         ledger.close()
 
