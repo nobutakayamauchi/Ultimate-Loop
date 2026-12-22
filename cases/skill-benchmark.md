@@ -49,6 +49,29 @@ python3 -B -m unittest discover -s tests -p test_skill_benchmark.py -v
 - `REJECTED`（終了値1）は候補に誤りがある場合、または両版が全件正解で差がない場合。候補に誤りがなく片方にでも未確認があれば `UNKNOWN`（同1）。
 - 入力不備や台帳の再利用は終了値2。途中で停止したら非公開の台帳を照合し、結果が確定するまで保留する。
 
+## HIKARI の合成例で使い捨ての実行許可を点検する
+
+導入判定後の動作を[別の試行](../tests/test_permit_evidence.py)として台帳に登録する。
+[判定関数](../scripts/permit_evidence.py)は観測結果を照合するだけで、発行や実行の権限を持たない。
+HIKARI のプレビューと公開操作を模した入力を使い、実機は起動しない。
+
+|事前条件 `expected`|開始回数 `starts`|消費済み `consumed`|元の結果 `state`|台帳での評価|
+|---|---:|---|---|---|
+|ONCE|1|True|DONE|RETAINED|
+|DENIED|0|False|BLOCKED|RETAINED|
+|BEFORE_START|0|True|UNKNOWN|UNKNOWN|
+|INTERRUPTED|1|True|UNKNOWN|UNKNOWN|
+|CONFLICT|1|True|CONFLICT|CONFLICT|
+
+実測時は評価担当が同じ許可と操作に証拠を紐づける。再送や同時要求を含む全試行が落ち着いた時点で、
+実行先で観測した累計開始回数、永続記録の消費状態、元の操作の結果を `assess` に渡す。
+未観測は `None` とする。再送が拒否されても二重起動は棄却し、正当な操作の一律拒否も棄却する。
+中断や経路の不一致は想定どおりでも保留し、再実行の根拠にしない。
+
+```sh
+python3 -B -m unittest discover -s tests -p test_permit_evidence.py -v
+```
+
 ## 公開集計と独立した署名確認
 
 [公開範囲の確認](../EXPOSURE_GATE.md)を行う。公開候補は `skill-benchmark-v1` の集計 JSON とその分離署名だけ。実際の試料、発見経路、個別の理由、判定規則、鍵、仕事ID、入力ハッシュ、台帳は公開しない。少数の集計や繰り返す試験の差分から試料が推定できる場合は公開を保留する。
