@@ -1,6 +1,7 @@
 """Audit realized closes in a complete, initially flat fill journal."""
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from fractions import Fraction
 import re
 
@@ -34,7 +35,8 @@ def _time(value, intraday):
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def audit_best(fills, *, tolerance=1e-6, fee_rate=None):
+def audit_best(fills, *, tolerance=1e-6, fee_rate=None, quantity_digits=None,
+               closing_gross=None):
     """Find all top positive closing fills by average-cost P&L after direct fees.
 
     Supply fills in execution order, including all entries and final liquidation.
@@ -42,14 +44,24 @@ def audit_best(fills, *, tolerance=1e-6, fee_rate=None):
     Use ISO session dates throughout or timestamps with explicit offsets throughout.
     Fix the currency tolerance and optionally a proportional fee rate before running.
     Carry, dividends, taxes and intraday paths within a bar are outside this check.
-    Missing independent evidence stays UNKNOWN.
+    Missing independent evidence stays UNKNOWN. For rounded journals only,
+    supply the original significant digits and a separate end-of-book gross
+    exposure. Neither changes the executed quantities or gain calculation.
     """
     tolerance = _number(tolerance)
     if tolerance < 0:
         raise ValueError("negative tolerance")
     if fee_rate is not None and _number(fee_rate) < 0:
         raise ValueError("negative fee rate")
+    if (quantity_digits is None) != (closing_gross is None):
+        raise ValueError("need both quantity precision and closing gross exposure")
+    if quantity_digits is not None:
+        if type(quantity_digits) is not int or not 1 <= quantity_digits <= 17:
+            raise ValueError("invalid significant digits")
+        if _number(closing_gross) < 0:
+            raise ValueError("invalid gross exposure")
     seen, positions, gains = set(), {}, {}
+    rounding, marks = {}, {}
     issues, missing = [], []
     previous = None
     for f in fills:
@@ -78,6 +90,13 @@ def audit_best(fills, *, tolerance=1e-6, fee_rate=None):
         # Exact decimal quantities keep a flat book flat after 0.1 + 0.2 - 0.3.
         # Never use a currency tolerance to discard a genuine open position.
         qty = Fraction(str(f.qty))
+        if quantity_digits is not None:
+            exp = Decimal(str(f.qty)).adjusted() + 1 - quantity_digits
+            quantum = Fraction(10) ** exp
+            if qty % quantum:
+                raise ValueError("quantity inconsistent with declared precision")
+            rounding[f.ticker] = rounding.get(f.ticker, 0) + quantum / 2
+            marks[f.ticker] = price
         # Signed unit cost allocates the fee pro rata across both sides of a flip.
         unit = Fraction(str(price)) + Fraction(str(fee)) / qty
         held, basis = positions.get(f.ticker, (0, 0))
@@ -98,11 +117,18 @@ def audit_best(fills, *, tolerance=1e-6, fee_rate=None):
             issues.append(f.id + ": gain mismatch")
         positions[f.ticker] = after, basis
 
-    if any(q for q, _ in positions.values()):
+    residual = {k: q for k, (q, _) in positions.items() if q}
+    rounding_only = (quantity_digits is not None and closing_gross == 0
+                     and all(abs(q) <= rounding[k] for k, q in residual.items())
+                     and sum(abs(q) * marks[k] for k, q in residual.items()) <= tolerance)
+    if closing_gross or (residual and not rounding_only):
         missing.append("unliquidated inventory")
     pnl = max(gains.values(), default=None)
     if pnl is None:
         missing.append("no positive close")
     best = [key for key, gain in gains.items() if pnl - gain <= tolerance]
     status = "REJECTED" if issues else "UNKNOWN" if missing else "RETAINED"
-    return dict(status=status, best=best, pnl=pnl, issues=issues, missing=missing)
+    result = dict(status=status, best=best, pnl=pnl, issues=issues, missing=missing)
+    if quantity_digits is not None:
+        result["residual_qty"] = {k: float(q) for k, q in residual.items()}
+    return result
