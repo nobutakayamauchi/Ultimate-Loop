@@ -82,3 +82,18 @@ class BestTradeTests(unittest.TestCase):
         self.assertEqual(result["status"], "REJECTED")
         with self.assertRaises(ValueError):
             audit_best([BUY, SELL], fee_rate=-.01)
+
+    def test_currency_tolerance_cannot_hide_a_real_position(self):
+        tiny = replace(order(4, 1e-5, .01, 0), fee=0)
+        result = audit_best([BUY, SELL, tiny])
+        self.assertEqual(result["status"], "UNKNOWN")
+        self.assertIn("unliquidated inventory", result["missing"])
+
+    def test_decimal_round_trip_then_short_is_not_a_phantom_close(self):
+        fills = [order(2, .1, 10, None), order(3, .2, 10, None),
+                 order(4, -.3, 20, 2.4), order(5, -1, 20, None),
+                 order(6, 1, 10, 8)]
+        result = audit_best(fills)
+        self.assertEqual(result["status"], "RETAINED")
+        self.assertEqual(result["best"], ["A6"])
+        self.assertEqual(result["pnl"], 8)

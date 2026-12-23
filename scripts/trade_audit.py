@@ -1,8 +1,8 @@
 """Audit realized closes in a complete, initially flat fill journal."""
 from dataclasses import dataclass
 from datetime import datetime
+from fractions import Fraction
 import re
-import math
 
 if __package__:
     from .falsify import _day, _number
@@ -75,15 +75,18 @@ def audit_best(fills, *, tolerance=1e-6, fee_rate=None):
         elif _number(f.quote) <= 0 or abs(f.quote - price) * abs(qty) > tolerance:
             issues.append(f.id + ": quote mismatch")
 
+        # Exact decimal quantities keep a flat book flat after 0.1 + 0.2 - 0.3.
+        # Never use a currency tolerance to discard a genuine open position.
+        qty = Fraction(str(f.qty))
         # Signed unit cost allocates the fee pro rata across both sides of a flip.
-        unit = _number(price + fee / qty)
-        held, basis, _ = positions.get(f.ticker, (0., 0., 0.))
-        after = _number(held + qty)
+        unit = Fraction(str(price)) + Fraction(str(fee)) / qty
+        held, basis = positions.get(f.ticker, (0, 0))
+        after = held + qty
         gain = 0.
         if not held or (qty > 0) == (held > 0):
-            basis = _number((held * basis + qty * unit) / after)
+            basis = (held * basis + qty * unit) / after
         else:
-            closed = math.copysign(min(abs(held), abs(qty)), held)
+            closed = min(abs(held), abs(qty)) * (1 if held > 0 else -1)
             gain = _number(closed * (unit - basis))
             if gain > tolerance:
                 gains[f.id] = gain
@@ -93,9 +96,9 @@ def audit_best(fills, *, tolerance=1e-6, fee_rate=None):
                 basis = unit
         if f.reported is not None and abs(_number(f.reported) - gain) > tolerance:
             issues.append(f.id + ": gain mismatch")
-        positions[f.ticker] = after, basis, price
+        positions[f.ticker] = after, basis
 
-    if sum(abs(q) * max(abs(basis), price) for q, basis, price in positions.values()) > tolerance:
+    if any(q for q, _ in positions.values()):
         missing.append("unliquidated inventory")
     pnl = max(gains.values(), default=None)
     if pnl is None:
