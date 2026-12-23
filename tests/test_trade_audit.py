@@ -97,3 +97,35 @@ class BestTradeTests(unittest.TestCase):
         self.assertEqual(result["status"], "RETAINED")
         self.assertEqual(result["best"], ["A6"])
         self.assertEqual(result["pnl"], 8)
+
+    def test_rounded_journal_needs_both_precision_and_separate_flat_book(self):
+        fills = [replace(BUY, qty=2.00000000001), SELL]
+        options = dict(quantity_digits=12, closing_gross=0)
+        self.assertEqual(audit_best(fills)["status"], "UNKNOWN")
+        result = audit_best(fills, **options)
+        self.assertEqual(result["status"], "RETAINED")
+        self.assertEqual(result["residual_qty"], {"A": 1e-11})
+        for book in (fills, [BUY, SELL]):
+            opened = audit_best(book, quantity_digits=12, closing_gross=.001)
+            self.assertEqual(opened["status"], "UNKNOWN")
+        self.assertEqual(audit_best([replace(BUY, qty=2.00000000002), SELL],
+                                    **options)["status"], "UNKNOWN")
+        for invalid in [dict(quantity_digits=12), dict(closing_gross=0),
+                        dict(quantity_digits=10, closing_gross=0),
+                        dict(quantity_digits=12, closing_gross=False)]:
+            with self.assertRaises(ValueError):
+                audit_best(fills, **invalid)
+
+    def test_large_rounding_interval_does_not_erase_material_position(self):
+        fills = [replace(BUY, qty=2.001, fee=0), replace(SELL, fee=0, reported=14)]
+        result = audit_best(fills, quantity_digits=4, closing_gross=0)
+        self.assertEqual(result["status"], "UNKNOWN")
+
+    def test_terminal_evidence_does_not_resolve_an_intermediate_close(self):
+        third = .333333333333
+        fills = [order(2, third, 10, None), order(3, third, 10, None),
+                 order(4, -.666666666667, 15, 2), order(5, 1, 12, None),
+                 order(6, -1, 18, 4)]
+        result = audit_best(fills, quantity_digits=12, closing_gross=0)
+        self.assertIn("A5: realized gain", result["missing"])
+        self.assertEqual(result["status"], "UNKNOWN")
