@@ -5,7 +5,7 @@ try:
 except ImportError:
     np = None
 else:
-    from scripts.drawdown import paired_drawdown
+    from scripts.drawdown import drawdown_episode, paired_drawdown
 
 
 def moves(seq):
@@ -86,3 +86,68 @@ class DrawdownTests(unittest.TestCase):
                     dict(stationary="false")):
             with self.assertRaises(ValueError):
                 paired_drawdown(a, a, {"x": a}, **dict(self.opt, **bad))
+
+    def test_first_trough_last_equal_peak_and_recovery(self):
+        def episode(*levels):
+            path = moves(levels)
+            return drawdown_episode(path, path, initial=100)
+
+        self.assertAlmostEqual(episode(90, 81, 89.1, 98.01)["loss"], .19)
+        self.assertAlmostEqual(episode(110, 99, 108.9, 98.01)["loss"], .109)
+        self.assertAlmostEqual(episode(90)["loss"], .1)
+        self.assertEqual(episode(80, 100)["observed_sessions"], 2)
+        self.assertIsNone(episode(80, 100)["peak"])
+        self.assertEqual(episode(80, 99)["observed_sessions"], 2)
+        self.assertTrue(episode(80, 99)["censored"])
+        self.assertIsNone(episode(80, 99)["recovery"])
+        self.assertEqual(episode(100, 101), dict(loss=0., peak=None, trough=None,
+                         recovery=None, observed_sessions=0, censored=False))
+        result = episode(120, 120, 60, 60, 119, 120, 60, 120)
+        self.assertEqual(result, dict(loss=.5, peak="2024-03-02", trough="2024-03-03",
+                                      recovery="2024-03-06", observed_sessions=4, censored=False))
+        for bad in (0, -1, True, float("nan")):
+            with self.assertRaises(ValueError):
+                episode(100, bad)
+            with self.assertRaises(ValueError):
+                drawdown_episode(self.ref, moves([1] * 5), initial=bad)
+        with self.assertRaises(ValueError):
+            drawdown_episode(self.ref, moves([100]), initial=100)
+
+    def test_fixed_edges_only_resample_interior_and_preserve_peak(self):
+        a = moves([-.2, 0, 0, 0, 0, -.25])
+        b = moves([0, 0, 0, 0, 0, 0])
+        for scheme in (True, False):
+            opt = dict(self.opt, stationary=scheme, fixed_edges=True)
+            r = paired_drawdown(a, a, {"b": b, "copy": a}, **opt)
+            for key in ("q025", "q05", "median", "q95", "q975", "delta"):
+                self.assertAlmostEqual(r["b"][key], .4)
+                self.assertEqual(r["copy"][key], 0.)
+            self.assertEqual(r["b"]["improved"], 1.)
+            self.assertEqual(r["copy"]["tied"], 1.)
+            with self.assertRaises(ValueError):
+                paired_drawdown(self.ref, self.ref, {"b": self.other}, **opt)
+        with self.assertRaises(ValueError):
+            paired_drawdown(a, a, {"b": b}, fixed_edges=1, **self.opt)
+
+    def test_fixed_edges_match_scalar_paths_for_both_schemes(self):
+        a = moves([.3, -.1, .2, -.3, .15, -.15, -.04])
+        b = moves([-.2, .05, -.1, .05, .04, -.03, .01])
+        for scheme in (False, True):
+            opts = dict(self.opt, stationary=scheme, fixed_edges=True)
+            x = paired_drawdown(a, a, {"b": b}, **opts)["b"]
+            start, reset = [np.random.default_rng(s) for s in np.random.SeedSequence(45).spawn(2)]
+            sample = []
+            for _ in range(opts["draws"]):
+                if scheme:
+                    seq = list(start.integers(1, 6, size=5))
+                    for i in range(1, 5):
+                        if reset.random() >= .5:
+                            seq[i] = seq[i-1] % 5 + 1
+                else:
+                    seq = [j for k in start.integers(1, 6, size=3)
+                           for j in (k, k % 5 + 1)][:5]
+                def loss(series):
+                    return brute(list(series.values())[i] for i in (0, *seq, 6))
+                sample.append(loss(a) - loss(b))
+            np.testing.assert_allclose([x["q05"], x["median"], x["q95"]],
+                                       np.quantile(sample, [.05, .5, .95]), atol=1e-14)
