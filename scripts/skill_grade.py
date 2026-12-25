@@ -7,6 +7,8 @@ from collections import Counter
 
 SLUG = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
 SHA = re.compile("[0-9a-f]{64}")
+REFERENCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:@+-]{0,159}")
+TARGET = ("project", "job", "request", "revision")
 
 
 def require(ok, message):
@@ -80,13 +82,34 @@ def findings(rules, checks):
     return {k: checks.get(k, "UNKNOWN") for k in rules if checks.get(k) != "PASS"}
 
 
-def screen(export, report):
+def reference(value):
+    return (isinstance(value, str) and REFERENCE.fullmatch(value)
+            and value.upper() not in {"UNKNOWN", "UNVERIFIED", "NONE", "NULL"})
+
+
+def screen(export, report, target=None):
     """Only the active owner export can set the floor for a real work item."""
-    require(set(report) == {"job", "scope", "checks"} and SLUG.fullmatch(report["job"])
-            and report["scope"] == export["scope"], "unexpected review request")
+    fields = {"job", "scope", "checks"}
     rules = ruleset(export)
+    if target is None:
+        require(set(report) == fields and SLUG.fullmatch(report["job"]),
+                "unexpected review request")
+    else:
+        # Compare with the caller's frozen ticket, never a target chosen by the report.
+        fields.update(TARGET, {"decisions", "evidence"})
+        require(isinstance(target, dict) and target.keys() == set(TARGET)
+                and set(report) == fields and all(reference(target[k]) and target[k] == report[k]
+                                                  for k in TARGET), "request mismatch")
+        ids = {item["check"]: item["id"] for item in export["criteria"]}
+        require(report["decisions"] == ids, "criteria changed, repeat the review")
+        evidence = report["evidence"]
+        measured = {k for k, v in report["checks"].items() if v in ("PASS", "FAIL")}
+        require(isinstance(evidence, dict) and evidence.keys() == measured
+                and all(isinstance(refs, list) and refs and all(map(reference, refs))
+                        for refs in evidence.values()), "evidence mismatch")
+    require(report["scope"] == export["scope"], "unexpected scope")
     pending = findings(rules, report["checks"])
-    return {"job": report["job"], "state": "HOLD" if pending else "CLEAR",
+    return {**(target or {}), "job": report["job"], "state": "HOLD" if pending else "CLEAR",
             "pending": pending, "next": rules[next(iter(pending))].strip() if pending
             else "human review only"}
 
@@ -109,6 +132,6 @@ def grade(export, batch, skill):
 if __name__ == "__main__":
     data = parse(sys.stdin.buffer.read())
     if "report" in data:
-        print(json.dumps(screen(data["export"], data["report"])))
+        print(json.dumps(screen(data["export"], data["report"], data.get("target"))))
     else:
         print(json.dumps([grade(data["export"], data["batch"], text) for text in data["skills"]]))

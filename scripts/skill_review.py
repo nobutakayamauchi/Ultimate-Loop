@@ -215,11 +215,16 @@ def main():
     command = sub.add_parser("check")
     command.add_argument("criteria", type=Path)
     command.add_argument("report", type=Path)
+    command.add_argument("--for-request", nargs=4, metavar=tuple(k.upper() for k in grade.TARGET),
+                         help="require a versioned report for this independently selected ticket")
     args = parser.parse_args()
     try:
         if args.mode == "check":
-            result = worker("skill_grade.py", {"export": grade.parse(args.criteria.read_bytes()),
-                                               "report": grade.parse(args.report.read_bytes())})
+            payload = {"export": grade.parse(args.criteria.read_bytes()),
+                       "report": grade.parse(args.report.read_bytes())}
+            if args.for_request:
+                payload["target"] = dict(zip(grade.TARGET, args.for_request, strict=True))
+            result = worker("skill_grade.py", payload)
             print(json.dumps(result, ensure_ascii=False))
             return 0 if result["state"] == "CLEAR" else 1
         if args.mode == "tune":

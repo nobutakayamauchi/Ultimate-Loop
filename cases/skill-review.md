@@ -22,6 +22,30 @@ python3 -B scripts/skill_review.py check "$D/criteria.json" "$D/report.json"
 
 `motion` が未入力なので `UNKNOWN` で保留（終了値1）。返された仕事ID、残った項目、次の操作を元の作業報告の再開先に添える。すべて `PASS` なら `CLEAR`（終了値0）で人の確認に進む。現行の全基準を用いるので、自動改善中の候補で必要条件を減らせない。
 
+## 改訂した項目を再確認する
+
+例えば、ホスト上の起動確認を隔離先の起動確認に変更しても、確認名が同じなら従来の3項目だけの報告では区別できない。再確認では、依頼元が固定したプロジェクト・仕事・依頼・対象版を `--for-request` に渡す。報告からこれらの値を転記しない。基準は信頼できる正本から取り直し、指示を変更したら必ず新しい判断IDを使う。
+
+```sh
+D=$(mktemp -d)
+cat > "$D/criteria.json" <<'JSON'
+{"scope":"runtime","criteria":[
+  {"id":"boot-v2","check":"regression","instruction":"隔離先で必要な読込と起動完了を確かめる。"}
+]}
+JSON
+cat > "$D/report.json" <<'JSON'
+{"project":"worker","job":"startup","request":"retry-2","revision":"B",
+ "scope":"runtime","decisions":{"regression":"boot-v2"},
+ "checks":{"regression":"FAIL"},"evidence":{"regression":["lab/missing"]}}
+JSON
+python3 -B scripts/skill_review.py check "$D/criteria.json" "$D/report.json" \
+  --for-request worker startup retry-2 B
+```
+
+- 上の合成例は `HOLD`（終了値1）。未観測なら該当の判定を省略するか `UNKNOWN` にし、その証拠欄も外す。対象の確認は保留のまま残る。
+- `decisions` は全確認名と現行IDの対応表。`PASS` と `FAIL` にはそれぞれ空でない証拠の参照ID一覧を添える。全件が現行版で `PASS` のときだけ `CLEAR`（0）で人の確認に進む。
+- 対象違い、旧ID、参照不足、版付きと従来形式の混在は `BLOCKED`（2）。元の依頼と照合し、旧報告のIDだけを付け替えたり、従来形式でやり直したりしない。参照先の内容、実際の起動、報告者の権限は担当が別途確かめる。
+
 ## 抜けを繰り返すなら
 
 1. 本人が確認した1範囲の有効な基準を上の形式で渡す。訂正・撤回・保留を先に照合する。ID、範囲、仕事ID、確認名は英字始まりの英数字・ハイフン・下線64字以内。指示はバッククォートを含まない平文1行120字以内。現行手順の該当項目を `base` に対応づけ、既存の制約や権限は別途維持する。
