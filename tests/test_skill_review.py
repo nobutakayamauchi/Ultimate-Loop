@@ -77,6 +77,52 @@ class Rules(unittest.TestCase):
         self.assertEqual(review.decision({"errors": []}, {"errors": []})[0], "REJECTED")
 
 
+class RequestReview(unittest.TestCase):
+    def setUp(self):
+        self.target = dict(project="worker", job="startup", request="retry-2", revision="B")
+        self.export = dict(scope="runtime", criteria=[
+            dict(id="boot-v2", check="regression", instruction="Check isolated startup.")])
+        self.report = dict(self.target, scope="runtime", decisions={"regression": "boot-v2"},
+                           checks={"regression": "PASS"}, evidence={"regression": ["lab/T3"]})
+
+    def test_old_host_pass_cannot_clear_isolated_startup(self):
+        old = dict(self.report, decisions={"regression": "boot-v1"})
+        legacy = {k: old[k] for k in ("job", "scope", "checks")}
+        # A name alone cannot distinguish these checks in the original format.
+        self.assertEqual(grade.screen(self.export, legacy)["state"], "CLEAR")
+        for report in (legacy, old, dict(self.report, decisions={})):
+            with self.assertRaises(ValueError):
+                grade.screen(self.export, report, self.target)
+        with self.assertRaises(ValueError):
+            grade.screen(self.export, self.report)
+        self.assertEqual(grade.screen(self.export, self.report, self.target)["state"], "CLEAR")
+
+    def test_target_and_evidence_are_required(self):
+        for key in grade.TARGET:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                grade.screen(self.export, dict(self.report, **{key: "other"}), self.target)
+        for refs in ({}, {"regression": []}, {"regression": "proof"},
+                     {"regression": ["UNKNOWN"]}, {"other": ["abc"]}):
+            with self.subTest(refs=refs), self.assertRaises(ValueError):
+                grade.screen(self.export, dict(self.report, evidence=refs), self.target)
+
+    def test_unobserved_and_failed_stay_pending(self):
+        for checks in ({}, {"regression": "UNKNOWN"}, {"regression": "FAIL"}):
+            evidence = {"regression": ["lab/T2"]} if "FAIL" in checks.values() else {}
+            report = dict(self.report, checks=checks, evidence=evidence)
+            result = grade.screen(self.export, report, self.target)
+            self.assertEqual(result["state"], "HOLD")
+            self.assertEqual(result["pending"], checks or {"regression": "UNKNOWN"})
+            self.assertIn("boot-v2", result["next"])
+
+    @unittest.skipUnless(shutil.which("bwrap"), "requires bubblewrap and /usr/bin/python3")
+    def test_bound_request_survives_worker_boundary(self):
+        payload = {"export": self.export, "target": self.target, "report": self.report}
+        result = review.worker("skill_grade.py", payload)
+        self.assertEqual({k: result[k] for k in grade.TARGET}, self.target)
+        self.assertEqual(result["state"], "CLEAR")
+
+
 class Trial(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
