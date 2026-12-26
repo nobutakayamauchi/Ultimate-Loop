@@ -171,18 +171,26 @@ def assess(packet, *, expected_scope=None, ledger=None):
 def record(ledger, plan, scope, events):
     """Import a validated prefix into one private Ledger. Never change a past result."""
     rows = ledger.rows()
-    require(len(rows) <= len(events), "truncated history")
+    # Measurements have a fixed revision order. A critique of an older failed
+    # preview can arrive later. The journal's parent chain preserves arrival,
+    # while the critique ID and target fingerprint identify the reviewed item.
+    pending = {uid: (digest, kind, status) for uid, digest, kind, status in events}
+    measured = [uid for uid, _, kind, _ in events if kind == "measurement"]
+    recorded = [r["id"] for r in rows if r["criterion"] == "measurement"]
+    require(recorded == measured[:len(recorded)], "changed measurement order")
     parent = None
-    for index, (uid, digest, kind, status) in enumerate(events):
-        if index < len(rows):
-            row = rows[index]
-            require((row["id"], row["candidate"], row["conditions"], row["criterion"],
-                     row["origin"], row["parent"], row["status"], row["evidence"]) ==
-                    (uid, plan["job"], scope, kind, plan["origin"], parent, status, digest),
-                    "changed or interrupted history")
-        else:
-            ledger.plan(uid, plan["job"], scope, kind, origin=plan["origin"], parent=parent)
-            ledger.run(uid, lambda: (status, "imported " + kind, digest))
+    for row in rows:
+        uid = row["id"]
+        require(uid in pending, "removed event")
+        digest, kind, status = pending.pop(uid)
+        require((row["candidate"], row["conditions"], row["criterion"], row["origin"],
+                 row["parent"], row["status"], row["evidence"]) ==
+                (plan["job"], scope, kind, plan["origin"], parent, status, digest),
+                "changed or interrupted history")
+        parent = uid
+    for uid, (digest, kind, status) in pending.items():
+        ledger.plan(uid, plan["job"], scope, kind, origin=plan["origin"], parent=parent)
+        ledger.run(uid, lambda: (status, "imported " + kind, digest))
         parent = uid
 
 

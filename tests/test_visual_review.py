@@ -214,3 +214,28 @@ class VisualReview(unittest.TestCase):
         with self.assertRaises(ValueError):
             assess(p, ledger=ledger)
         self.assertEqual(len(ledger.rows()), 3)
+
+    def test_late_critique_keeps_earlier_events_in_arrival_order(self):
+        ledger = Ledger(":memory:")
+        self.addCleanup(ledger.close)
+        p = packet()
+        first = add(p, "motion", "timing")
+        assess(p, ledger=ledger)
+        add(p, "motion")
+        assess(p, ledger=ledger)
+        before = ledger.rows()
+        late = critique(p)
+        late["target"] = fingerprint(first)
+        self.assertEqual(assess(p, ledger=ledger), assess(p))
+        self.assertEqual(ledger.rows()[:2], before)
+        self.assertEqual([r["id"] for r in ledger.rows()], ["t0", "t1", "t0/review"])
+        add(p)
+        critique(p)
+        self.assertEqual(assess(p, ledger=ledger)["state"], "DEFER_FINAL")
+        saved = ledger.rows()
+        p["reviews"].reverse()
+        assess(p, ledger=ledger)
+        p["reviews"].pop()
+        with self.assertRaises(ValueError):
+            assess(p, ledger=ledger)
+        self.assertEqual(ledger.rows(), saved)
