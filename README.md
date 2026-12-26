@@ -48,6 +48,7 @@ The **human-important outcome** includes the people who sustain it. Their safety
 | [**EXTERNAL_CAPABILITY_FEED.md**](EXTERNAL_CAPABILITY_FEED.md) | Replaceable current-reality / challenger-supply layer for Gate 0 + WATCH/DARWIN |
 | [**TRACE_OBSERVATION_LAYER.md**](TRACE_OBSERVATION_LAYER.md) | Passive cross-cutting evidence observation and replay contract |
 | [Checklist review · 確認手順の改善と再開](cases/skill-review.md) | Try one approved check per trial and compare both versions on reserved cases |
+| [Visual review · 映像・Web・3Dの再検査](cases/visual-review.md) | Recheck edited previews and the final artifact against a fixed plan |
 | [**LINEAGE.md**](LINEAGE.md) | How WITNESS → Five Principles → RTS Evolution → Ultimate Loop happened |
 | [**SUPERSESSION_RULE.md**](SUPERSESSION_RULE.md) | Why Ultimate Loop itself has no permanent right to survive |
 
