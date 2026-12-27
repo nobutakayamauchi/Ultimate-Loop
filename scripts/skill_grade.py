@@ -9,6 +9,10 @@ SLUG = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
 SHA = re.compile("[0-9a-f]{64}")
 REFERENCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:@+-]{0,159}")
 TARGET = ("project", "job", "request", "revision")
+# Whole status tokens are reserved in the evidence field only.
+VERDICTS = {"PASS", "FAIL", "CLEAR", "HOLD", "BLOCKED", "CONFLICT", "NOT_RUN",
+            "NOT_APPLICABLE", "PLANNED", "UNRESOLVED", "FAILED", "RETAINED", "REJECTED",
+            "CHECKS_RECORDED", "REVIEW_REQUIRED"}
 
 
 def require(ok, message):
@@ -105,7 +109,8 @@ def screen(export, report, target=None):
         evidence = report["evidence"]
         measured = {k for k, v in report["checks"].items() if v in ("PASS", "FAIL")}
         require(isinstance(evidence, dict) and evidence.keys() == measured
-                and all(isinstance(refs, list) and refs and all(map(reference, refs))
+                and all(isinstance(refs, list) and refs
+                        and all(reference(ref) and ref.upper() not in VERDICTS for ref in refs)
                         for refs in evidence.values()), "evidence mismatch")
     require(report["scope"] == export["scope"], "unexpected scope")
     pending = findings(rules, report["checks"])

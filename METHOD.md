@@ -25,6 +25,17 @@ The human-important outcome includes the safety, health, rest and livelihood of 
 - **WATCH and DARWIN.** Reassess when needs, workload, consent or resources change. Count back from the earliest limit to allow time for transition, verification and delays. Begin scaling back or handing over by then. If the work is already unsafe, stop the unsafe part immediately and seek help.
 - **Exit and return.** A handover succeeds when an authorized successor agrees to the scope, demonstrates independent operation and those relying on the work can use the new route. If coverage fails, record the gap, notify those affected and arrange a safe pause or closure. Track each outstanding obligation separately with an authorized owner, due date and evidence of fulfillment. Escalate gaps and record the next check. Keep the obligation open until verified. Nobody must stay indefinitely for lack of a successor. Resume only with renewed agreement and evidence that the limits can be met. Where independence is the goal, verify it separately from the end of support.
 
+## Independent judgment
+
+Apply this rule when making or revisiting a material recommendation, including a recommendation about this method. Use the existing decision or [trial record](#all-trials).
+
+1. **State the test.** Identify the claim, the best supported option and an observation that would change the recommendation. Keep verified facts, inferences, hypotheses and gaps distinct. Give the source and scope of any number that matters.
+2. **Check both directions.** Test the strongest counterexample to your own proposal under the same criteria as any alternative. Check the objection itself against the original evidence and a control where practical. Swap only the advocate or their expressed agreement. With evidence, authority and requirements fixed, the factual verdict should stand. Neither agreement nor an earlier answer supplies evidence.
+3. **Update honestly.** A question warrants a check. A corrected reading of the same source can overturn a decision. Accept decisive evidence even if unexpected. Respect an authorized change in goals or constraints and [reassess affected options](AGENTS.md#when-a-comparison-changes-mid-run) without rewriting prior observations. A stop or narrower permission takes effect immediately.
+4. **Report the outcome first.** Keep, revise or defer the recommendation. Name the decisive evidence and any error or changed premise. Preserve adverse results. Mark only unresolved claims `UNKNOWN` or `CONFLICT` and give the next check. Do not invent objections, measurements or certainty to fill a template.
+
+The [review example](cases/skill-review.md#判断を見直す) separates social pressure, a real correction and a changed requirement.
+
 ## Canonical motto
 
 > **百万回死んでも残るものだけ、作るべきである。**
