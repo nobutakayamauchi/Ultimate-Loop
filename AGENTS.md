@@ -97,7 +97,7 @@ Secrets, private customer data, credentials, and protected commercial internals 
 
 ## When a comparison changes mid-run
 
-A progress question leaves the workload unchanged. If the user changes an input, constraint or acceptance criterion, record the change and identify which checks it affects. Keep each earlier result under its original conditions.
+Follow [independent judgment](METHOD.md#independent-judgment) when challenged or reconsidering your own work. A progress question leaves the workload unchanged. If the user changes an input, constraint or acceptance criterion, record the change and identify which checks it affects. Keep each earlier result under its original conditions.
 
 Suppose the incumbent A has finished and challenger B is still running when the user adds a 390 px layout check. Keep A1 and B1 in the original roster. Freeze the revised conditions and [register](METHOD.md#all-trials) A2 and B2 with A1 and B1 as their respective parents. Test both versions with the same fixture, action and pass criterion within the remaining authorization and budget. Reuse earlier evidence by reference only where the version and relevant conditions still match, and explain why.
 

@@ -115,6 +115,21 @@ class RequestReview(unittest.TestCase):
             self.assertEqual(result["pending"], checks or {"regression": "UNKNOWN"})
             self.assertIn("boot-v2", result["next"])
 
+    def test_a_verdict_cannot_serve_as_its_own_evidence(self):
+        for status in ("PASS", "FAIL"):
+            report = dict(self.report, checks={"regression": status})
+            for word in ("pass", "FAIL", "Clear", "HOLD", "NOT_RUN", "CONFLICT",
+                         "RETAINED", "rejected", "BLOCKED", "UNRESOLVED"):
+                for refs in ([word], ["lab/T3", word]):
+                    with self.subTest(status=status, refs=refs), self.assertRaises(ValueError):
+                        grade.screen(self.export, dict(report, evidence={"regression": refs}),
+                                     self.target)
+            # The reserved words apply only to whole evidence IDs, never to project names.
+            target = dict(self.target, project="pass")
+            observed = dict(report, **target, evidence={"regression": ["lab/PASS"]})
+            result = grade.screen(self.export, observed, target)
+            self.assertEqual(result["state"], "CLEAR" if status == "PASS" else "HOLD")
+
     @unittest.skipUnless(shutil.which("bwrap"), "requires bubblewrap and /usr/bin/python3")
     def test_bound_request_survives_worker_boundary(self):
         payload = {"export": self.export, "target": self.target, "report": self.report}
