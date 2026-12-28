@@ -46,6 +46,8 @@ python3 -B -m unittest discover -s tests -p test_route_cost.py -v
 2. 各経路の権限・規約・対象範囲を `permitted`、要求結果との同等性を `equivalent`、鮮度を `fresh` として記録する。別サービスの見積もりは `kind="estimate"` で追加費用、単位数、利用枠への適合 `quota_ok` を渡す。単位の意味は経路ごとに異なる。費用対象が違う場合や切替・運用負荷が重要で未測定の場合、同等性を未確認にする。入力に判定済みの `state` を渡さない。
 3. 不明は Python の `None`。明らかな違反は未確認より優先する。台帳には判定、理由、条件と入力の指紋を残す。実際の検討では新規の非公開台帳を使い、根拠と元の入力を別に保管する。条件変更時は旧比較の参照を新しい計画に残し両案を再評価する。失敗した試行は [全試行の記録](../METHOD.md#all-trials) に従って照合する。
 
+比較を始める時点で両案を同じ条件にそろえる。複数の処理が同じ入力を更新する場合は、呼び出し側で更新を止めるか、整合した写しを渡す。`compare` は台帳を操作する前に両案と操作別の回数をコピーし、同じ写しで試算し、根拠を記録する。例えば残予算5,000に対し候補額5,001を評価中だけ0に変えて戻しても、判定は `BLOCKED` のまま。終了時に変更が残っていれば比較を中止する。中止した台帳は調査用に残し、片方の判定だけを採用しない。
+
 ## 試算の範囲
 
 2026年12月28日に [Google の適用日と利用枠](https://developers.google.com/workspace/guides/quota-usage-tiers)、[料金表](https://developers.google.com/workspace/guides/quota-pricing)、[追加規約](https://workspace.google.com/terms/ai-tools/) を確認。2027年2月1日に対象の外部AIは原則として公式 MCP または公式 CLI 経由となる。通常APIへの偽装やAI検索用の一括複製を代替策に含めない。

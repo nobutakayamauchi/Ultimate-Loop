@@ -100,6 +100,50 @@ class RouteCostTests(unittest.TestCase):
             result = self.run_pair(self.ledger(), cost_microusd=price)
             self.assertEqual(result["delta_microusd"], price - 1_440_000)
 
+    def test_temporary_price_and_nested_call_edits_cannot_change_either_result(self):
+        # Change the caller's inputs only during evaluation. Both endpoint hashes match.
+        base = dict(GMAIL, kind="workspace-mcp", tier="scaled", calls={"search_threads": 2})
+        candidate = dict(OTHER, kind="estimate", cost_microusd=5001)
+        db = self.ledger()
+        run = db.run
+
+        def during_evaluation(role, check):
+            base["calls"]["search_threads"] = 1
+            candidate["cost_microusd"] = 0
+            try:
+                run(role, check)
+            finally:
+                base["calls"]["search_threads"] = 2
+                candidate["cost_microusd"] = 5001
+
+        db.run = during_evaluation
+        result = compare(db, basis=BASIS, budget_microusd=5000, origin="SYNTHETIC",
+                         base=base, candidate=candidate)
+        self.assertIsNone(result["delta_microusd"])
+        for row, inputs, price in zip(db.rows(), (base, candidate), (10000, 5001), strict=True):
+            quote = result[row["id"]]
+            self.assertEqual((quote["state"], quote["cost_microusd"]), ("BLOCKED", price))
+            self.assertEqual(row["status"], "REJECTED")
+            self.assertEqual(json.loads(row["reason"])["cost_microusd"], price)
+            expected = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+            self.assertEqual(row["evidence"], expected)
+
+    def test_persistent_edit_stops_comparison_without_recording_a_false_fit(self):
+        db = self.ledger()
+        candidate = dict(OTHER, kind="estimate", cost_microusd=5001)
+        plan = db.plan
+
+        def during_plan(*args, **kwargs):
+            plan(*args, **kwargs)
+            candidate["cost_microusd"] = 0
+
+        db.plan = during_plan
+        with self.assertRaisesRegex(ValueError, "changed comparison"):
+            compare(db, basis=BASIS, budget_microusd=5000, origin="SYNTHETIC",
+                    base=dict(GMAIL, kind="workspace-mcp"), candidate=candidate)
+        self.assertEqual(db.rows()[1]["status"], "REJECTED")
+        self.assertEqual(json.loads(db.rows()[1]["reason"])["cost_microusd"], 5001)
+
     def test_reject_mixed_workloads_and_candidate_aliases(self):
         for args in (dict(basis="b"*64), dict(adapter=GMAIL["adapter"])):
             db = self.ledger()

@@ -81,16 +81,30 @@ def _digest(row):
     return sha256(json.dumps(row, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
+def _snapshot(row):
+    if type(row) is not dict:
+        raise ValueError("workload mismatch")
+    frozen = row.copy()
+    # Only the per-operation counts are nested. Keep their original key/value types.
+    if type(frozen.get("calls")) is dict:
+        frozen["calls"] = frozen["calls"].copy()
+    return frozen
+
+
 def compare(ledger, *, basis, budget_microusd, origin, base, candidate):
     """Register both inputs, reprice them and report incremental cost only for a fit pair.
 
     Each trusted observation has a separate adapter identifier and the same
-    externally frozen basis. Preserve the inputs privately to replay their digests.
+    externally frozen basis. Supply a consistent pair at entry. Preserve the
+    inputs privately to replay their digests.
     """
     _number(budget_microusd)
+    # Use the caller's live rows only to detect drift, never to price a planned trial.
+    original = {"base": base, "candidate": candidate}
+    base, candidate = _snapshot(base), _snapshot(candidate)
     options = {"base": base, "candidate": candidate}
     for row in options.values():
-        if type(row) is not dict or row.get("basis") != basis:
+        if row.get("basis") != basis:
             raise ValueError("workload mismatch")
         _identity(row.get("adapter"), basis)
     if (base.get("kind") == candidate.get("kind") == "workspace-mcp"
@@ -123,7 +137,7 @@ def compare(ledger, *, basis, budget_microusd, origin, base, candidate):
 
     for role in options:
         ledger.run(role, lambda: evaluate(role))
-    if any(ledger.check(options).values()) or _digest([options, budget_microusd]) != conditions:
+    if any(ledger.check(options).values()) or _digest([original, budget_microusd]) != conditions:
         raise ValueError("incomplete or changed comparison")
     delta = None
     if all(q["state"] == "FIT" for q in quotes.values()):
