@@ -47,6 +47,7 @@ The **human-important outcome** includes the people who sustain it. Their safety
 | [**EXPOSURE_GATE.md**](EXPOSURE_GATE.md) | Cross-cutting Human Gate for PUBLIC / SPLIT / PRIVATE publication boundaries |
 | [**EXTERNAL_CAPABILITY_FEED.md**](EXTERNAL_CAPABILITY_FEED.md) | Replaceable current-reality / challenger-supply layer for Gate 0 + WATCH/DARWIN |
 | [**TRACE_OBSERVATION_LAYER.md**](TRACE_OBSERVATION_LAYER.md) | Passive cross-cutting evidence observation and replay contract |
+| [Public code challenge · 反例の再現](cases/permit-challenge.md) | Replay a reviewer’s examples without running its code or granting approval |
 | [Checklist review · 確認手順の改善と再開](cases/skill-review.md) | Try one approved check per trial and compare both versions on reserved cases |
 | [**LINEAGE.md**](LINEAGE.md) | How WITNESS → Five Principles → RTS Evolution → Ultimate Loop happened |
 | [**SUPERSESSION_RULE.md**](SUPERSESSION_RULE.md) | Why Ultimate Loop itself has no permanent right to survive |
