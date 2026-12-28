@@ -14,16 +14,18 @@ UNMEASURED = {"PLANNED", "UNRESOLVED", "FAILED", "BLOCKED", "NOT_RUN",
               "NOT_APPLICABLE", "UNKNOWN", "CONFLICT"}
 
 
-def _index(records, expected):
+def index_rows(records, expected=None):
+    """Index unique IDs. Supply a roster to reject undeclared rows immediately."""
     indexed = {}
     for row in records:
         if not isinstance(row, dict):
             raise ValueError("expected a JSON object per record")
         key = row.get("id")
         required(key)
-        if key not in expected or key in indexed:
+        if key in indexed or (expected is not None and key not in expected):
             raise ValueError(f"unexpected or duplicate ID: {key}")
-        indexed[key] = row
+        # A streaming reader may reuse the same dictionary for the next row.
+        indexed[key] = dict(row)
     return indexed
 
 
@@ -49,8 +51,8 @@ def assess(ids, trials, evidence, alpha=0.05):
     expected = set(ids)
     if len(expected) != len(ids) or any("\n" in i or "\r" in i for i in ids):
         raise ValueError("duplicate or multiline ID")
-    ledger = _index(trials, expected)
-    tests = _index(evidence, expected)
+    ledger = index_rows(trials, expected)
+    tests = index_rows(evidence, expected)
     rows = []
     for key in ids:
         trial = ledger.get(key, {})
