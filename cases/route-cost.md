@@ -54,3 +54,18 @@ python3 -B -m unittest discover -s tests -p test_route_cost.py -v
 - `day` は太平洋時間の利用日。Standard は同一プロジェクト・同一製品で1日5,000単位。`used` に他利用者・失敗分も含む既使用単位を集計する。利用枠はユーザー単位で分割できない。Scaled はプロジェクト全体に適用され、当例は全件成功時の割引前単価を使う。失敗分の請求は試算しない。
 - 対応する読み取り操作は [Gmail](https://developers.google.com/workspace/gmail/api/guides/quotas) の検索・個別取得等5種、[Calendar](https://developers.google.com/workspace/calendar/api/guides/quotas) の予定一覧、[Drive](https://developers.google.com/workspace/drive/api/guides/quotas) の検索・メタデータ・内容取得。1製品・1日分の限界費用が対象。プラン変更時は他製品への波及も別途見積もる。
 - 分単位の制限、組織内特例、同時実行時の予算予約、実際の通信品質は扱わない。実運用の比較には別途確認が必要。実データ、鍵、機密の接続設定は公開資料や試験入力に入れない。
+
+## 会社やアカウントの停止を模擬する
+
+別のサービスでも、同じ会社の認証や保存先が必須なら一緒に止まる。[停止訓練](../scripts/outage.py) の `drill` で、その依存先を失ってもどの経路が検討に残るかを調べる。[合成テスト](../tests/test_outage.py) では、共通認証を通る経路が外れて手元の独立経路が残る場合と、候補がなく保留になる場合を再現できる。
+
+```sh
+python3 -B -m unittest discover -s tests -p test_outage.py -v
+```
+
+1. 新しい `Ledger` を用意し、`workload` に共通の `basis`、残予算 `budget_microusd`、上記の見積もり一覧 `quotes`、必須の依存先一覧をIDごとに記した `dependencies`、各依存先の状態 `availability`、直前の操作の状態 `previous` を固定する。通常時は未送信か、副作用なく停止したことを確認済みとする。アカウントの停止通知だけでは直前の処理結果は分からない。
+2. `companies` に通常時の候補が直接または間接に必要とする、利用可能と確認済みの会社IDを列挙する。たとえば `{"desk": ["auth"], "auth": ["vendor"], "paper": ["local"]}` なら `vendor` の停止で `desk` が外れる。会社IDは小文字英字で始まる半角英数字・ハイフン・下線の64文字以内で、`all` は予約語。全項目で同じIDの大小文字を揃える。
+3. 評価関数とは独立に、期待する候補IDの一覧を `expected` に記す。通常時 `normal`、各社単独の停止 `loss-<会社ID>`、指定した全社の同時停止 `loss-all`、既知の追加費用を一律10倍にする `price-10x`、直前の処理結果が不明な `uncertain` を用意する。最後は必ず空の一覧にする。
+4. `drill(db, screen=screen, workload=workload, expected=expected, companies=companies)` を実行する。全試行を事前登録し、各条件で `screen(**workload)` が返す `state` と `candidates` を照合する。評価関数は送信も課金も行わないと確認したものを使う。関数を隔離する機能はない。
+
+通常時の結果を先に確認する。`RETAINED` は期待した候補が検討用に残ったことを表す。候補が空で `BLOCKED`、`UNKNOWN`、`CONFLICT` なら業務継続は未確認。`REJECTED` は期待との不一致で、評価中の例外は `FAILED` として残る。依存の書き漏れや実際の可用性はこの訓練では検出できない。切替・再送の許可は生じない。公開例には架空の情報だけを使う。
