@@ -3,7 +3,7 @@ from itertools import product
 import json
 import unittest
 
-from scripts.route_cost import assess, compare, workspace_mcp
+from scripts.route_cost import assess, compare, compare_usage, usage_pin, workspace_mcp
 from scripts.trials import Ledger
 
 
@@ -177,6 +177,119 @@ class RouteCostTests(unittest.TestCase):
                     base=dict(GMAIL, kind="workspace-mcp", used=False),
                     candidate=dict(OTHER, kind="estimate"))
         self.assertEqual([row["status"] for row in db.rows()], ["FAILED", "PLANNED"])
+
+
+class UsageTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = dict(basis=BASIS, origin="SYNTHETIC", meter="tokens-v1", verifier="f"*64,
+                         checks=["cancel", "normal_speed"], budget_microusd=10,
+                         base=dict(adapter="standard", pin="a"*64, attempts=["A"]),
+                         candidate=dict(adapter="short", pin="b"*64, attempts=["B"]))
+        self.rows = {t: self.observation(t, n) for t, n in [("A", 900), ("B", 700)]}
+
+    def observation(self, t, n):
+        arm = self.plan["base" if t.startswith("A") else "candidate"]
+        return dict(basis=BASIS, origin="SYNTHETIC", meter="tokens-v1", verifier="f"*64,
+                    trial=t, pin=arm["pin"], reference="evidence-" + t,
+                    checks=dict(cancel="PASS", normal_speed="PASS"),
+                    input_tokens=n, cached_tokens=100, output_tokens=100,
+                    cost_microusd=5, review_seconds=12)
+
+    def audit(self, pin=None):
+        self.db = Ledger(":memory:")
+        self.addCleanup(self.db.close)
+        return compare_usage(self.db, plan=self.plan, expected_pin=pin or usage_pin(self.plan),
+                             records=self.rows)
+
+    def test_cache_is_part_of_input_and_cost_is_separate(self):
+        self.rows["B"]["cached_tokens"] = 700
+        out = self.audit()
+        self.assertEqual((out["state"], out["authority"]), ("RETAINED", "NONE"))
+        self.assertEqual([out["totals"][k]["tokens"] for k in ("base", "candidate")], [1000, 800])
+        self.assertEqual(self.db.check(["A", "B"]), dict(missing=[], unexpected=[], unfinished=[]))
+        with self.assertRaises(ValueError):
+            compare_usage(self.db, plan=self.plan, expected_pin=usage_pin(self.plan), records=self.rows)
+
+    def test_cannot_trade_quality_or_review_time_for_tokens(self):
+        for key, reason in (("review_seconds", "increased review_seconds"),
+                            ("cost_microusd", "over budget"), ("output_tokens", "increased tokens")):
+            self.rows["B"] = dict(self.observation("B", 700), **{key: 500})
+            self.assertEqual(self.audit()["reason"], reason)
+        self.rows["B"] = dict(self.observation("B", 700), cost_microusd=6)
+        self.assertEqual(self.audit()["reason"], "increased cost_microusd")
+        self.rows["B"] = self.observation("B", 900)
+        self.assertEqual(self.audit()["reason"], "no saving")
+        self.rows["B"]["cost_microusd"] = 4
+        self.assertEqual(self.audit()["state"], "RETAINED")
+
+    def test_missing_check_and_failed_control(self):
+        for status, expected in [("FAIL", "REJECTED"), ("UNKNOWN", "UNKNOWN"), (None, "UNKNOWN")]:
+            checks = self.rows["B"]["checks"]
+            checks["normal_speed"] = status
+            if status is None:
+                del checks["normal_speed"]
+            self.assertEqual(self.audit()["state"], expected)
+        self.rows["B"] = self.observation("B", 700)
+        self.rows["A"]["checks"]["cancel"] = "FAIL"
+        self.assertEqual(self.audit()["state"], "UNKNOWN")
+
+    def test_linked_retries_cannot_hide_extra_usage_or_first_pass_misses(self):
+        self.plan["candidate"]["attempts"].append("B2")
+        self.rows["B"] = self.observation("B", 500)
+        self.rows["B"]["checks"]["cancel"] = "FAIL"
+        self.assertEqual(self.audit()["state"], "UNKNOWN")
+        self.rows["B2"] = self.observation("B2", 400)
+        out = self.audit()
+        self.assertEqual(out["totals"]["candidate"]["tokens"], 1100)
+        self.assertEqual(out["reason"], "new first-pass failure")
+        self.assertEqual([(r["parent"], r["status"]) for r in self.db.rows()],
+                         [(None, "RETAINED"), (None, "REJECTED"), ("B", "RETAINED")])
+        self.rows["B"]["checks"]["cancel"] = "PASS"
+        self.assertEqual(self.audit()["reason"], "increased tokens")
+        self.rows["B"], self.rows["B2"] = self.rows["B2"], self.rows["B"]
+        self.assertEqual(self.audit()["state"], "CONFLICT")
+
+    def test_ledger_reconciliation_and_external_pin(self):
+        pin = usage_pin(self.plan)
+        self.plan["checks"].pop()
+        with self.assertRaises(ValueError):
+            self.audit(pin)
+        self.assertFalse(self.db.rows())
+        self.plan["checks"].append("normal_speed")
+        self.rows["C"] = self.observation("C", 300)
+        with self.assertRaises(ValueError):
+            self.audit()
+        self.plan["candidate"]["attempts"].append("A")
+        with self.assertRaises(ValueError):
+            self.audit()
+
+    def test_equal_first_pass_rates_cannot_hide_different_misses(self):
+        for key, trial in (("base", "A"), ("candidate", "B")):
+            self.plan[key]["attempts"].append(trial + "2")
+            self.rows[trial + "2"] = self.observation(trial + "2", 100)
+        self.rows["A"]["checks"]["cancel"] = "FAIL"
+        self.rows["B"]["checks"]["normal_speed"] = "FAIL"
+        self.assertEqual(self.audit()["reason"], "new first-pass failure")
+        self.rows["B"]["checks"] = self.rows["A"]["checks"].copy()
+        self.assertEqual(self.audit()["state"], "RETAINED")
+
+    def test_foreign_measurements(self):
+        for key, value in (("verifier", "1"*64), ("pin", "a"*64), ("basis", "0"*64),
+                           ("meter", "weekly"), ("origin", "LIVE"), ("reference", "evidence-A"),
+                           ("reference", "PASS")):
+            self.rows["B"] = dict(self.observation("B", 700), **{key: value})
+            self.assertEqual(self.audit()["state"], "CONFLICT")
+
+    def test_unknown_and_invalid_meter_are_never_zero(self):
+        for key in ("cost_microusd", "input_tokens", "output_tokens", "review_seconds", "cached_tokens"):
+            self.rows["B"] = dict(self.observation("B", 700), **{key: None})
+            self.assertEqual(self.audit()["state"], "UNKNOWN")
+        for override in (dict(cost_microusd=True), dict(output_tokens=-1), dict(cached_tokens=701),
+                         dict(review_seconds=0.5), dict(checks={"extra": "PASS"})):
+            self.rows["B"] = dict(self.observation("B", 700), **override)
+            with self.assertRaises(ValueError):
+                self.audit()
+            self.assertEqual(self.db.rows()[-1]["status"], "FAILED")
 
 
 if __name__ == "__main__":
