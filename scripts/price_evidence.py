@@ -1,5 +1,9 @@
-"""Offline checks for modeled prices. Neither helper certifies an execution."""
+"""Offline checks for modeled prices. No check certifies an execution."""
+from dataclasses import dataclass
+
 from .falsify import _day, _number
+from .trade_audit import _time
+from .trials import required
 
 
 def _price(value):
@@ -14,6 +18,42 @@ def _tolerance(value):
     if value < 0:
         raise ValueError("negative absolute tolerance")
     return value
+
+
+@dataclass(frozen=True)
+class PriceRevision:
+    series: str
+    observed_at: str
+    released_at: str
+    recorded_at: str
+    price: float
+
+
+def price_as_of(history, *, series, observed_at, decision_at):
+    """Latest published version of one observation already recorded before a decision.
+
+    The caller supplies a complete archive for one source per series. No carry,
+    interpolation, or inference of release/receipt times from session dates.
+    """
+    required(series)
+    target = _time(observed_at, True)
+    cutoff = _time(decision_at, True)
+    visible = {}
+    for row in history:
+        if row.series != series or _time(row.observed_at, True) != target:
+            continue
+        recorded = _time(row.recorded_at, True)
+        if recorded >= cutoff:
+            continue
+        released = _time(row.released_at, True)
+        if not target <= released <= recorded:
+            raise ValueError("need observation <= publication <= recording")
+        _price(row.price)
+        if released in visible:
+            raise ValueError("ambiguous publication for one observation")
+        visible[released] = row
+    # An older publication can arrive after a newer one.
+    return visible[max(visible)] if visible else None
 
 
 def daily_evidence(day, price, ohlc, *, tolerance=0.):
