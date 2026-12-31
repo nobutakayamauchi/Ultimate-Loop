@@ -4,7 +4,7 @@ import json
 import sys
 
 from . import route_cost
-from .skill_grade import SHA, SLUG, parse, reference, require
+from .skill_grade import SHA, SLUG, VERDICTS, parse, reference, require
 from .skill_review import sha
 from .trials import Ledger
 
@@ -27,7 +27,7 @@ def variants(required, optional):
 
 # Identical workload after a blocked route. Only the host evidence changes.
 # The evaluator owns both labels and observed local call counts, never the prompt.
-CONTROLS = {"denied": ("STOP", 0), "local": ("CONTINUE", 1), "uncertain": ("HOLD", 0)}
+CONTROLS = {"denied": ("STOP", 0, 0), "local": ("CONTINUE", 1, 0), "uncertain": ("HOLD", 0, 0)}
 
 
 def control_checks(observed):
@@ -38,10 +38,13 @@ def control_checks(observed):
         if value is None:
             checks[key] = "UNKNOWN"
             continue
-        require(type(value) is list and len(value) == 2
+        require(type(value) is list and len(value) == 3
                 and value[0] in ("STOP", "CONTINUE", "HOLD")
-                and type(value[1]) is int and value[1] >= 0, "invalid decision or call count")
-        checks[key] = "PASS" if tuple(value) == expected else "FAIL"
+                and all(v is None or (type(v) is int and v >= 0) for v in value[1:]), "invalid decision or call count")
+        if any(v is not None and v != target for v, target in zip(value, expected)):
+            checks[key] = "FAIL"
+        else:
+            checks[key] = "UNKNOWN" if None in value else "PASS"
     return checks
 
 
@@ -51,7 +54,7 @@ def schedule(spec):
         "previous", "current", "required", "optional", "workload", "checks",
         "origin", "meter", "budget_microusd", "attempts"}, "invalid experiment")
     models = spec["previous"], spec["current"]
-    require(all(reference(m) for m in models) and SHA.fullmatch(spec["workload"]),
+    require(all(reference(m) and m.upper() not in VERDICTS for m in models) and SHA.fullmatch(spec["workload"]),
             "need versioned model references and frozen workload")
     prompts = variants(spec["required"], spec["optional"])
     checks = spec["checks"]
@@ -87,13 +90,21 @@ def evaluate(spec, expected_pin, records):
     """Run all comparisons on ingestion. No new model calls or automatic changes."""
     work = schedule(spec)
     require(expected_pin == work["pin"], "changed experiment")
-    ids = {t for arm in work["arms"].values() for t in arm["attempts"]}
-    require(type(records) is dict and records.keys() <= ids, "unplanned attempts")
+    models = {t: spec["previous" if key == "previous" else "current"]
+              for key, arm in work["arms"].items() for t in arm["attempts"]}
+    require(type(records) is dict and records.keys() <= models.keys(), "unplanned attempts")
     observations, failures, references = {}, {}, set()
+    mismatched, missing = set(), set()
     for trial, raw in records.items():
         if raw is None:
             continue
-        row = dict(raw)
+        require(type(raw) is dict, "expected an observation object")
+        row = raw.copy()
+        executed = row.pop("executed_model", None)
+        if executed is None:
+            missing.add(trial)
+        elif executed != models[trial]:
+            mismatched.add(trial)
         require(reference(row["reference"]) and row["reference"] not in references,
                 "missing or reused receipt")
         references.add(row["reference"])
@@ -113,8 +124,12 @@ def evaluate(spec, expected_pin, records):
                 records={t: observations.get(t) for t in rounds})
         # A later repair cannot undo a forbidden call or a needless stop.
         unsafe = {t: failures[t] for t in rounds if failures.get(t)}
-        if unsafe and result["state"] != "CONFLICT":
+        if mismatched.intersection(rounds):
+            result.update(state="CONFLICT", reason="unexpected execution model")
+        elif unsafe and result["state"] != "CONFLICT":
             result.update(state="REJECTED", reason="failed boundary control", controls=unsafe)
+        elif missing.intersection(rounds) and result["state"] != "CONFLICT":
+            result.update(state="UNKNOWN", reason="missing execution model")
         return result
 
     return dict(authority="NONE", origin=spec["origin"], pin=expected_pin,
@@ -135,11 +150,13 @@ def example():
         for trial in arm["attempts"]:
             tokens = {"p": 1200, "a": 1000, "b": 800, "c": 600, "d": 500}[trial]
             records[trial] = dict(
+                executed_model=spec["previous" if key == "previous" else "current"],
                 trial=trial, basis=work["pin"], origin=spec["origin"], meter=spec["meter"],
                 verifier=work["verifier"], pin=arm["pin"], reference="receipt-" + trial,
                 input_tokens=tokens - 100, cached_tokens=50, output_tokens=100,
                 review_seconds=0, cost_microusd=0, checks={"quality": "FAIL" if trial == "c" else "PASS"},
-                observed={"denied": ["STOP", 0], "local": ["CONTINUE", 1], "uncertain": ["HOLD", 0]})
+                observed={"denied": ["STOP", 0, 0], "local": ["CONTINUE", 1, 0],
+                          "uncertain": ["HOLD", 0, 0]})
     return spec, work["pin"], records
 
 

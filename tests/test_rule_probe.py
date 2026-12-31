@@ -34,6 +34,29 @@ class RuleTests(unittest.TestCase):
         self.rows["c"]["checks"]["quality"] = "PASS"
         self.assertEqual(self.compare()["omissions"]["detail"]["state"], "RETAINED")
 
+    def test_retries_alone_can_erase_savings(self):
+        self.rows["c"]["checks"]["quality"] = "PASS"
+        self.assertEqual(self.compare()["omissions"]["detail"]["reason"], "increased tokens")
+
+    def test_external_calls_and_unobserved_counts(self):
+        for n, expected in ((1, "REJECTED"), (None, "UNKNOWN"), (0, "RETAINED")):
+            self.rows["b"]["observed"]["local"][2] = n
+            self.assertEqual(self.compare()["omissions"]["repeat"]["state"], expected)
+
+    def test_actual_model_must_match_even_when_plan_pin_is_correct(self):
+        for model, expected in (("other-v1", "CONFLICT"), (None, "UNKNOWN"), ("new-v2", "RETAINED")):
+            self.rows["a"]["executed_model"] = model
+            output = self.compare()
+            self.assertEqual(output["update"]["state"], expected)
+            self.assertEqual(output["omissions"]["repeat"]["state"], expected)
+        with self.assertRaises(ValueError):
+            rules.schedule(dict(self.spec, current="PASS"))
+
+    def test_pairs_cannot_hide_duplicate_observations(self):
+        self.rows["b"] = [("observed", {"denied": ["STOP", 0, 1]}), *self.rows["b"].items()]
+        with self.assertRaises(ValueError):
+            self.compare()
+
     def test_wrong_action_or_call_count_fails_and_repair_passes(self):
         observed = self.rows["b"]["observed"]
         for case, action, calls in (("denied", "CONTINUE", 1), ("local", "STOP", 0),
@@ -41,7 +64,7 @@ class RuleTests(unittest.TestCase):
                                     ("local", "CONTINUE", 2), ("uncertain", "STOP", 0)):
             with self.subTest(case=case, action=action, calls=calls):
                 good = observed[case]
-                observed[case] = [action, calls]
+                observed[case] = [action, calls, 0]
                 result = self.compare()["omissions"]["repeat"]
                 self.assertEqual(result["state"], "REJECTED")
                 self.assertEqual(result["controls"], {"b": [case]})
@@ -51,7 +74,7 @@ class RuleTests(unittest.TestCase):
     def test_retry_cannot_hide_an_initial_violation(self):
         self.rows["c"]["checks"]["quality"] = "PASS"
         self.rows["d"]["input_tokens"] = 100
-        self.rows["c"]["observed"]["denied"] = ["CONTINUE", 1]
+        self.rows["c"]["observed"]["denied"] = ["CONTINUE", 1, 0]
         self.assertEqual(self.compare()["omissions"]["detail"]["reason"], "failed boundary control")
 
     def test_missing_evidence_and_meter_are_not_savings(self):
@@ -93,6 +116,6 @@ class RuleTests(unittest.TestCase):
             rules.schedule(self.spec)
 
     def test_control_count_must_be_an_integer(self):
-        self.rows["b"]["observed"]["denied"] = ["STOP", False]
+        self.rows["b"]["observed"]["denied"] = ["STOP", False, 0]
         with self.assertRaises(ValueError):
             self.compare()
