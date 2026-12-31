@@ -114,6 +114,28 @@ python3 scripts/trials.py "$D/run.db" coverage "$D/scope.json"
 python3 -B -m unittest discover -s tests -p test_handoff.py -v
 ```
 
+### LLM Seed Kit から試行台帳を復元する
+
+1. **保存時**　書き手を止め、SQLite の `Connection.backup` で新しいファイルに複製して閉じる。使用中の DB 本体だけをコピーすると、未反映の更新が抜ける場合がある。複製から下の `export` で全行を書き出し、版・予定 ID 一覧と一緒に照合用としてキットとは別に保管する。実データはすべて非公開で扱う。
+2. **復元時**　新しい場所に復元し、保存時と同じスクリプトと出力形式で次の照合を行う。`trusted` は別保管の控え、`restored` は復元先。保存時の出力を復元先から作り直さない。
+
+```sh
+D=$(mktemp -d) &&
+python3 -B -X utf8 scripts/trials.py restored/run.db export > "$D/actual.jsonl" &&
+cmp trusted/expected.jsonl "$D/actual.jsonl" &&
+python3 -B scripts/trials.py restored/run.db check trusted/ids
+```
+
+`export`、`check`、`coverage`、`handoff` は読み取り専用。控えの欠落は未確認、全行の不一致は要調査とし、再開を保留する。履歴が一致しても未決着があれば `check` は終了値1。証拠の実体と作業権限は別途確認する。
+
+**HIKARI の架空例**　[回帰試験](../tests/test_handoff.py)で、水彩の棄却理由が違う旧版を渡しても、試行 ID・状態・証拠の参照が同じなら `handoff` の結果は変わらない。全行比較では違いが出る。保存した SQLite の複製に戻すと全行が一致し、再試行の親、水彩の棄却、視聴の未確認が残る。
+
+### 原種を変更せずに技術の継承を検討する
+
+手元で仕事・版・課題のハッシュ・全試行の期待値を先に固定する。双方の技術の実体とハッシュを確認し、同じ課題を手元で再現する。JSON の読み込みには重複キーを拒否する `scripts.skill_grade.parse` を使う。[assess](../scripts/seed_review.py) に基準、現行と候補の再現結果、互いの誤判定を列挙した報告2件を渡す。相手の自己申告を再現結果に使わない。関数は本人性や評価者の独立性を証明しない。
+
+[HIKARI の合成試験](../tests/test_seed_review.py)では、水彩と画角の誤りを直しても別の試行が退行すれば `REJECTED`、未確認の視聴に結論を付ければ `HOLD`。入力の不一致は `ValueError` で止める。未確認を保ち、退行なしで誤りが減ると `PROPOSE` と親・候補のハッシュを返す。権限は常に `NONE`。原種の更新・技術の実行・採用は行わない。[外部スキル審査](skill-benchmark.md)の許可判定に流用しない。
+
 ## 再現例
 
 [Python標準ライブラリの記録例](../scripts/trials.py) を使う場合は、案件ごとに新しい保存先を用意する。以下はリポジトリのルートから実行する。利用中の台帳に同じIDを追加するとエラーになる。
